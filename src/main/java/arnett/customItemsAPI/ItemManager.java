@@ -16,6 +16,7 @@ import org.bukkit.Keyed;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
 import org.bukkit.event.HandlerList;
 import org.bukkit.inventory.ItemStack;
@@ -339,7 +340,7 @@ public final class ItemManager {
      * @param data Custom Block Data to check
      * @return A new ItemLibrary insance, Null if none was found
      */
-    public static ItemLibrary getLibrary(CustomBlockData data)
+    public static ItemLibrary getBlockLibrary(CustomBlockData data)
     {
         //is this a custom item?
         if(!data.has(ItemLibrary.customItemTag))
@@ -390,6 +391,19 @@ public final class ItemManager {
         return items.get(itemType);
     }
 
+    /**
+     * Gets an ItemLibrary Object which corresponds to a given Interaction Entity
+     * @param entity Entity to check
+     * @return A new ItemLibrary insance, Null if none was found
+     */
+    public static ItemLibrary getLibrary(Entity entity)
+    {
+        if(!(entity instanceof Interaction interaction))
+            return null;
+
+        return getLibrary(interaction);
+    }
+
 
     /**
      * Gets an ItemLibrary Object which corresponds to a given block
@@ -404,7 +418,7 @@ public final class ItemManager {
         if(!CustomBlockData.hasCustomBlockData(block, CustomItemsAPI.singleton))
             return null;
 
-        return getLibrary(new CustomBlockData(block, CustomItemsAPI.singleton));
+        return getBlockLibrary(new CustomBlockData(block, CustomItemsAPI.singleton));
     }
 
     //endregion

@@ -34,6 +34,8 @@ import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 
@@ -521,7 +523,7 @@ public class GeneralItemListener implements Listener {
             return;
         }
 
-        ItemCallbackManager.invokeEventCallbacks(lib, e, "placeable");
+        ItemCallbackManager.invokeEventCallbacks(lib, e, "interaction");
     }
 
     //endregion
@@ -872,6 +874,44 @@ public class GeneralItemListener implements Listener {
             ItemCallbackManager.invokeEventCallbacks(lib, e, "player", player);
     }
 
+
+
+    //endregion
+
+    //region Load/Unload
+
+    /*=================================================================================================
+                        -  Load/Unload  -
+    =================================================================================================*/
+
+
+    @EventHandler
+    public void onEntityLoad(EntitiesLoadEvent e)
+    {
+        e.getEntities().forEach(entity -> {
+            var lib = ItemManager.getLibrary(entity);
+
+            if(lib instanceof InteractorPlaceableItemLibrary)
+            {
+                ItemCallbackManager.invokeEventCallbacks(lib, e);
+                ItemCallbackManager.invokeEventCallbacks(lib, e, "entity", entity);
+            }
+        });
+    }
+
+    @EventHandler
+    public void onEntityUnload(EntitiesUnloadEvent e)
+    {
+        e.getEntities().forEach(entity -> {
+            var lib = ItemManager.getLibrary(entity);
+
+            if(lib instanceof InteractorPlaceableItemLibrary)
+            {
+                ItemCallbackManager.invokeEventCallbacks(lib, e);
+                ItemCallbackManager.invokeEventCallbacks(lib, e, "entity", entity);
+            }
+        });
+    }
 
 
     //endregion

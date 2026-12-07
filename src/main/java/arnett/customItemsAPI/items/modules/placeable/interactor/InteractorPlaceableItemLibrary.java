@@ -2,10 +2,7 @@ package arnett.customItemsAPI.items.modules.placeable.interactor;
 
 import arnett.customItemsAPI.items.modules.callbacks.ItemCallbackManager;
 import arnett.customItemsAPI.items.modules.callbacks.ItemEventPriority;
-import arnett.customItemsAPI.items.modules.callbacks.annotations.ItemEvent;
-import arnett.customItemsAPI.items.modules.callbacks.annotations.OnBlockDropItems;
-import arnett.customItemsAPI.items.modules.callbacks.annotations.OnInteractionDropItems;
-import arnett.customItemsAPI.items.modules.callbacks.annotations.OnInteractionPlaced;
+import arnett.customItemsAPI.items.modules.callbacks.annotations.*;
 import arnett.customItemsAPI.items.modules.placeable.BasePlaceableItemModule;
 import arnett.customItemsAPI.items.modules.placeable.PlacementData;
 import arnett.customItemsAPI.items.ItemLibrary;
@@ -24,6 +21,8 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -504,7 +503,7 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
     /**
      * Called when the interaction entity is interacted with by a player
      */
-    @ItemEvent("placeable")
+    @ItemEvent("interaction")
     public void onInteractorInteracted(PlayerInteractAtEntityEvent e) {}
 
     /**
@@ -520,6 +519,37 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
      */
     @ItemEvent
     public void onBlockExplode(BlockExplodeEvent e) {}
+
+    /**
+     * Called once an interaction placeable loads
+     * @param e the Entities Load event
+     * @param entity the Interaction entity
+     */
+    @ItemEvent("entity")
+    public void onInteractionLoad(EntitiesLoadEvent e, Entity entity) {}
+
+    /**
+     * Called once an interaction placeable unloads
+     * @param e the Entities unLoad event
+     * @param entity the Interaction entity
+     */
+    @ItemEvent("entity")
+    public void onInteractionUnload(EntitiesUnloadEvent e, Entity entity) {}
+
+    /**
+     * Called once an interaction placeable loads
+     * @param e the Entities Load event
+     */
+    @ItemEvent
+    public void onInteractionLoad(EntitiesLoadEvent e) {}
+
+    /**
+     * Called once an interaction placeable unloads
+     * @param e the Entities unLoad event
+     */
+    @ItemEvent
+    public void onInteractionUnload(EntitiesUnloadEvent e) {}
+
 
     /**
      * Called once an entity explodes with this in the (approximate) radius before explodedLogic runs
@@ -607,6 +637,8 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
         if(blockInteraction == null)
             return;
 
+        ItemCallbackManager.invokeCallbacks(this, OnInteractionBroken.class, null, blockInteraction);
+
         if(isPlacedItem(blockInteraction))
             //first delete the block
             delete(blockInteraction);
@@ -664,7 +696,16 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
             ItemCallbackManager.invokeCallbacks(
                     this,
                     OnInteractionDropItems.class,
-                    (a, ann) -> CallbackItems.addAll((List<ItemStack>)a),
+                    (a, ann) -> {
+                        if(a instanceof ItemStack stack)
+                        {
+                            CallbackItems.add(stack);
+                        }
+                        else if(a instanceof List<?> list)
+                        {
+                            CallbackItems.addAll((List<ItemStack>)list);
+                        }
+                    },
                     blockInteraction
             );
 

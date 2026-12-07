@@ -76,7 +76,7 @@ public class ItemCallbackManager {
     public static void invokeCallbacks(Object object, Class<? extends Annotation> type, BiConsumer<Object, Annotation> foreachResult, Object... params)
     {
         var callbacks = trackedCallbacks.row(object.getClass()).getOrDefault(type, new HashMap<>(0));
-        System.out.println("Invoking Callback " + object.getClass().getSimpleName() + ":" + type.getTypeName() + " - " + callbacks.size());
+        //System.out.println("Invoking Callback " + object.getClass().getSimpleName() + ":" + type.getTypeName() + " - " + callbacks.size());
 
         callbacks.forEach((method, annotation) -> {
             try {
@@ -118,7 +118,7 @@ public class ItemCallbackManager {
                     //add it to the event callbacks by its first parameter type which should be an event extension
                     eventCallbacks.row(library).computeIfAbsent((Class<? extends Event>) first,
                             ann -> new LinkedHashMap<>()).put(method, annotation);
-                    System.out.println("REGISTERING CALLBACK " + first.getSimpleName() + ":" + annotation.value());
+                    //System.out.println("REGISTERING CALLBACK " + first.getSimpleName() + ":" + annotation.value());
                     break;
                 }
                 else
@@ -139,7 +139,7 @@ public class ItemCallbackManager {
     {
 
         var callbacks = eventCallbacks.row(library.getClass()).getOrDefault(event.getClass(), new LinkedHashMap<>(0));
-        System.out.println("Invoking Callback " + library.name() + " " + event.getEventName() + ":" + altTag + " - " + callbacks.size());
+        //System.out.println("Invoking Callback " + library.name() + " " + event.getEventName() + ":" + altTag + " - " + callbacks.size());
 
         callbacks.forEach((method, annotation) -> {
 

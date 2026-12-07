@@ -5,12 +5,12 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-@Retention(RetentionPolicy.RUNTIME)
-@Target(ElementType.METHOD)
-
 /**
  * Calls method to make changes to ItemMeta<br>
  * MUST have ONE ItemMeta parameter.
  */
+@Retention(RetentionPolicy.RUNTIME)
+@Target(ElementType.METHOD)
+
 public @interface ModifyNewItemMeta {
 }

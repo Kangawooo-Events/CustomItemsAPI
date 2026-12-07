@@ -230,6 +230,11 @@ public interface BasePlaceableItemModule extends ItemModule {
                 rotation.mul(PlacementHelper.placeWallUD(player, against));
             }
 
+            case WallUDAngled -> {
+                rotation = PlacementHelper.placeNESW(player, against);
+                rotation.mul(PlacementHelper.placeWallUDAngled(player, against));
+            }
+
             case WallBlock -> {
                 var data = PlacementHelper.placeNESWBlock(spot, player, against);
 
@@ -286,6 +291,29 @@ public interface BasePlaceableItemModule extends ItemModule {
                 }
 
                 rotation.mul(PlacementHelper.placeWallUD(player, against));
+                rotation.mul(PlacementHelper.placeWallDirectional(player, against));
+            }
+
+            case WallUDAngledBlock -> {
+                //first check if that block exists, if so just place according to NESW
+                if(spot.getBlock().getRelative(against.getOppositeFace()).isSolid())
+                {
+                    rotation = PlacementHelper.placeNESW(player, against);
+                }
+                else
+                {
+                    //the block does not exist so we have to find one ourselves or return if none are found
+                    //also pass failed as down so it doesn't get checked
+                    var data = PlacementHelper.findBlockRot(spot, against, false);
+
+                    if(data == null || data.getLeft() == null)
+                        return null;
+
+                    rotation = data.getLeft();
+                    against = data.getRight();
+                }
+
+                rotation.mul(PlacementHelper.placeWallUDAngled(player, against));
                 rotation.mul(PlacementHelper.placeWallDirectional(player, against));
             }
         }

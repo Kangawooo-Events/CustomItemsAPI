@@ -7,7 +7,9 @@ public enum Directionality {
     Wall,
     WallD,
     WallUD,
+    WallUDAngled,
     WallBlock,
     WallDBlock,
-    WallUDBlock
+    WallUDBlock,
+    WallUDAngledBlock,
 }

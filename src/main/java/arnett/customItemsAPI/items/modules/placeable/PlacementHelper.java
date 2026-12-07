@@ -62,6 +62,35 @@ public class PlacementHelper {
 
                 rotation.rotateY((float)Math.PI);
 
+                yield rotation;
+            }
+        };
+    }
+
+    /**
+     * Gets a rotation from the placement information passed,
+     * This rotates the display to face up and rotates,
+     * it to be placed on the wall at it's -x rotation
+     * (so use NESW rotations to set that first)
+     * @param player The player who placed the block
+     * @param against the face the block was placed against
+     * @return Quaternion Rotation
+     */
+    static Quaternionf placeWallUDAngled(Player player, BlockFace against)
+    {
+        return switch (against)
+        {
+            //if this is aginst the top flip it
+            case DOWN -> new Quaternionf().rotateZ((float)Math.PI);
+            //if this is aginst the floor do nothing
+            case UP -> new Quaternionf();
+
+
+            default  -> {
+                Quaternionf rotation = new Quaternionf();
+
+                rotation.rotateY((float)Math.PI);
+
                 //if the player is looking up, flip the model at this point
                 if(player.getPitch() > -15)
                 {
