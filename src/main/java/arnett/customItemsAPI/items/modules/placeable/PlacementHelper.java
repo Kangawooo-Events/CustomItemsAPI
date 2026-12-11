@@ -227,9 +227,9 @@ public class PlacementHelper {
             default -> switch (player.getFacing())
             {
                 //opposite here since the player is facing opposite to the face they're placing on
-                case SOUTH -> new Quaternionf().rotateY((float)Math.PI);
-                case WEST -> new Quaternionf().rotateY((float)Math.PI/2);
-                case EAST -> new Quaternionf().rotateY(-(float)Math.PI/2);
+                case NORTH -> new Quaternionf().rotateY((float)Math.PI);
+                case EAST -> new Quaternionf().rotateY((float)Math.PI/2);
+                case WEST -> new Quaternionf().rotateY(-(float)Math.PI/2);
                 default -> new Quaternionf().rotateY(0);
             };
         };

@@ -1,8 +1,11 @@
 package arnett.customItemsAPI.items.modules.callbacks;
 
 import arnett.customItemsAPI.items.ItemLibrary;
-import arnett.customItemsAPI.items.modules.callbacks.annotations.ItemEvent;
+import arnett.customItemsAPI.items.data.annotations.ProvideDataEntry;
+import arnett.customItemsAPI.items.data.annotations.ProvidePlacementDataEntry;
+import arnett.customItemsAPI.items.modules.callbacks.annotations.*;
 import com.google.common.collect.HashBasedTable;
+import com.google.common.collect.TreeBasedTable;
 import org.apache.commons.lang3.ClassUtils;
 import org.apache.commons.lang3.reflect.MethodUtils;
 import org.bukkit.event.Event;
@@ -12,13 +15,15 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.*;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 
 public class ItemCallbackManager {
 
     static HashBasedTable<Class<? extends ItemLibrary>, Class<? extends Event>, LinkedHashMap<Method, ItemEvent>>
             eventCallbacks = HashBasedTable.create();
-    static HashBasedTable<Class<?>, Class<? extends Annotation>, HashMap<Method, Annotation>> trackedCallbacks = HashBasedTable.create();
+    static HashBasedTable<Class<?>, Class<? extends Annotation>, Map<Method, Annotation>> trackedCallbacks = HashBasedTable.create();
     static HashSet<Class<? extends Annotation>> trackedAnnotationTypes = new HashSet<>();
+    static HashMap<Class<? extends Annotation>, Comparator<Method>> trackedCallbackSortMethods = new HashMap<>();
 
 
     //region Tracking
@@ -32,6 +37,15 @@ public class ItemCallbackManager {
      */
     public static void trackAnnotation(Class<? extends Annotation> type)
     {
+        trackedAnnotationTypes.add(type);
+    }
+
+    /**
+     * Registers an annotation class as one that is tracked for callback checks (MUST BE ADDED BEFORE ITEM IS REGISTERED)
+     */
+    public static void trackAnnotation(Class<? extends Annotation> type, Comparator<Method> comparator)
+    {
+        trackedCallbackSortMethods.put(type, comparator);
         trackedAnnotationTypes.add(type);
     }
 
@@ -60,7 +74,7 @@ public class ItemCallbackManager {
                 {
                     trackedCallbacks.row(clazz).computeIfAbsent(
                             annotation.annotationType(),
-                            (a) -> new HashMap<>()
+                            ItemCallbackManager::getAnnotationMap
                     ).put(method, annotation);
                 }
             }
@@ -75,8 +89,9 @@ public class ItemCallbackManager {
      */
     public static void invokeCallbacks(Object object, Class<? extends Annotation> type, BiConsumer<Object, Annotation> foreachResult, Object... params)
     {
-        var callbacks = trackedCallbacks.row(object.getClass()).getOrDefault(type, new HashMap<>(0));
-        //System.out.println("Invoking Callback " + object.getClass().getSimpleName() + ":" + type.getTypeName() + " - " + callbacks.size());
+        var callbacks = trackedCallbacks.row(object.getClass()).getOrDefault(type, getAnnotationMap(type));
+        System.out.println("Invoking Callback " + object.getClass().getSimpleName() + ":" + type.getTypeName() + " - " + callbacks.size());
+
 
         callbacks.forEach((method, annotation) -> {
             try {
@@ -176,6 +191,20 @@ public class ItemCallbackManager {
         });
     }
 
+    static Map<Method, Annotation> getAnnotationMap(Class<? extends Annotation> annotationType)
+    {
+        if(trackedCallbackSortMethods.containsKey(annotationType))
+        {
+            return new TreeMap<>(trackedCallbackSortMethods.get(annotationType)
+                    .thenComparingInt(Object::hashCode)
+                    .thenComparing(Object::toString));
+        }
+        else
+        {
+            return new HashMap<>();
+        }
+    }
+
 
     //region Overloads
 
@@ -202,6 +231,60 @@ public class ItemCallbackManager {
     }
 
     //endregion
+
+    //endregion
+
+    //region Callback Sorting
+
+    /*=================================================================================================
+                        -  Callback Sorting  -
+    =================================================================================================*/
+
+    //todo make this nicer
+    public static void registerTrackedCallbacks()
+    {
+        ItemCallbackManager.trackAnnotation(ProvideDataEntry.class);
+        ItemCallbackManager.trackAnnotation(ProvidePlacementDataEntry.class);
+        ItemCallbackManager.trackAnnotation(ItemGiveCommand.class);
+
+        ItemCallbackManager.trackAnnotation(ModifyNewItemMeta.class, (a, b) -> {
+            ModifyNewItemMeta annA = MethodUtils.getAnnotation(a, ModifyNewItemMeta.class, true, false);
+            ModifyNewItemMeta annB = MethodUtils.getAnnotation(b, ModifyNewItemMeta.class, true, false);
+
+            return Integer.compare(annB.priority().getSlot(), annA.priority().getSlot());
+        });
+        ItemCallbackManager.trackAnnotation(OnBlockDropItems.class, (a, b) -> {
+            OnBlockDropItems annA = MethodUtils.getAnnotation(a, OnBlockDropItems.class, true, false);
+            OnBlockDropItems annB = MethodUtils.getAnnotation(b, OnBlockDropItems.class, true, false);
+
+            return Integer.compare(annB.priority().getSlot(), annA.priority().getSlot());
+        });
+        ItemCallbackManager.trackAnnotation(OnRegistration.class, (a, b) -> {
+            OnRegistration annA = MethodUtils.getAnnotation(a, OnRegistration.class, true, false);
+            OnRegistration annB = MethodUtils.getAnnotation(b, OnRegistration.class, true, false);
+
+            return Integer.compare(annB.priority().getSlot(), annA.priority().getSlot());
+        });
+        ItemCallbackManager.trackAnnotation(OnInteractionDropItems.class, (a, b) -> {
+            OnInteractionDropItems annA = MethodUtils.getAnnotation(a, OnInteractionDropItems.class, true, false);
+            OnInteractionDropItems annB = MethodUtils.getAnnotation(b, OnInteractionDropItems.class, true, false);
+
+            return Integer.compare(annB.priority().getSlot(), annA.priority().getSlot());
+        });
+        ItemCallbackManager.trackAnnotation(OnInteractionBroken.class, (a, b) -> {
+            OnInteractionBroken annA = MethodUtils.getAnnotation(a, OnInteractionBroken.class, true, false);
+            OnInteractionBroken annB = MethodUtils.getAnnotation(b, OnInteractionBroken.class, true, false);
+
+            return Integer.compare(annB.priority().getSlot(), annA.priority().getSlot());
+        });
+        ItemCallbackManager.trackAnnotation(OnInteractionPlaced.class, (a, b) -> {
+            OnInteractionPlaced annA = MethodUtils.getAnnotation(a, OnInteractionPlaced.class, true, false);
+            OnInteractionPlaced annB = MethodUtils.getAnnotation(b, OnInteractionPlaced.class, true, false);
+
+            return Integer.compare(annB.priority().getSlot(), annA.priority().getSlot());
+        });
+    }
+
 
     //endregion
 }

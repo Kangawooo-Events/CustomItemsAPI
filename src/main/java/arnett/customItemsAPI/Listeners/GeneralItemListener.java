@@ -30,10 +30,7 @@ import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
-import org.bukkit.event.player.PlayerDropItemEvent;
-import org.bukkit.event.player.PlayerInteractAtEntityEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.*;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.inventory.ItemStack;
@@ -758,6 +755,7 @@ public class GeneralItemListener implements Listener {
     =================================================================================================*/
 
     HashMap<UUID, ItemStack[]> inventoryContentCounter = new HashMap<>();
+    HashSet<UUID> onlinePlayers = new HashSet<>();
 
     void prepForInventorySync(Player player)
     {
@@ -776,6 +774,31 @@ public class GeneralItemListener implements Listener {
     public void onPlayerJoin(PlayerJoinEvent e)
     {
         prepForInventorySync(e.getPlayer());
+
+        onlinePlayers.add(e.getPlayer().getUniqueId());
+
+        for (ItemStack content : e.getPlayer().getInventory().getContents()) {
+            var lib = ItemManager.getLibrary(content);
+            if(lib != null)
+            {
+                ItemCallbackManager.invokeEventCallbacks(lib, e, "item", content);
+            }
+        }
+    }
+
+    @EventHandler
+    public void onPlayerLeave(PlayerQuitEvent e)
+    {
+
+        onlinePlayers.remove(e.getPlayer().getUniqueId());
+
+        for (ItemStack content : e.getPlayer().getInventory().getContents()) {
+            var lib = ItemManager.getLibrary(content);
+            if(lib != null)
+            {
+                ItemCallbackManager.invokeEventCallbacks(lib, e, "item", content);
+            }
+        }
     }
 
     @EventHandler
@@ -808,6 +831,10 @@ public class GeneralItemListener implements Listener {
             }
         }
 
+        //also skip if this is a joining thing
+        if(!onlinePlayers.contains(e.getPlayer().getUniqueId()))
+            return;
+
         ItemStack newStack = e.getNewItemStack();
         ItemStack oldStack = e.getOldItemStack();
 
@@ -825,12 +852,12 @@ public class GeneralItemListener implements Listener {
             if(difference > 0)
             {
                 ItemCallbackManager.invokeEventCallbacks(newLib, e);
-                ItemCallbackManager.invokeEventCallbacks(newLib, e, "enter");
+                ItemCallbackManager.invokeEventCallbacks(newLib, e, "enter", newStack);
             }
             else
             {
                 ItemCallbackManager.invokeEventCallbacks(oldLib, e);
-                ItemCallbackManager.invokeEventCallbacks(oldLib, e, "exit");
+                ItemCallbackManager.invokeEventCallbacks(oldLib, e, "exit", oldStack);
             }
         }
         else
@@ -838,12 +865,12 @@ public class GeneralItemListener implements Listener {
             if(newIsTracked)
             {
                 ItemCallbackManager.invokeEventCallbacks(newLib, e);
-                ItemCallbackManager.invokeEventCallbacks(newLib, e, "enter");
+                ItemCallbackManager.invokeEventCallbacks(newLib, e, "enter", newStack);
             }
             else if(oldIsTracked)
             {
                 ItemCallbackManager.invokeEventCallbacks(oldLib, e);
-                ItemCallbackManager.invokeEventCallbacks(oldLib, e, "exit");
+                ItemCallbackManager.invokeEventCallbacks(oldLib, e, "exit", oldStack);
             }
         }
     }

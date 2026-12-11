@@ -1,6 +1,7 @@
 package arnett.customItemsAPI.items;
 
 import arnett.customItemsAPI.items.modules.callbacks.ItemCallbackManager;
+import arnett.customItemsAPI.items.modules.callbacks.annotations.ItemGiveCommand;
 import arnett.customItemsAPI.items.modules.callbacks.annotations.ItemEvent;
 import arnett.customItemsAPI.items.modules.callbacks.annotations.ModifyNewItemMeta;
 import cd.arnett.caddamands.cattamands.arguments.ArgumentHelper;
@@ -15,11 +16,11 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
-import org.bukkit.event.player.PlayerDropItemEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.*;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
@@ -95,6 +96,7 @@ public abstract class ItemLibrary {
     }
 
 
+    //I have literally no idea what happened to this header
     /**
      * @return The Give cattamand provided by the itemLibrary to be applied as a child of <br>
      * &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/cgive &ltPlayer(s)&gt ... <br>
@@ -377,7 +379,7 @@ public abstract class ItemLibrary {
      * (subcall of onItemChangePlayerInventorySlot)
      */
     @ItemEvent("enter")
-    public void onItemEnterPlayerInventorySlot(PlayerInventorySlotChangeEvent e){}
+    public void onItemEnterPlayerInventorySlot(PlayerInventorySlotChangeEvent e, ItemStack item){}
 
     /**
      * Called whenever the Item is removed from a player's inventory slot (including movement between them).
@@ -386,7 +388,24 @@ public abstract class ItemLibrary {
      * (subcall of onItemChangePlayerInventorySlot)
      */
     @ItemEvent("exit")
-    public void onItemExitPlayerInventorySlot(PlayerInventorySlotChangeEvent e){}
+    public void onItemExitPlayerInventorySlot(PlayerInventorySlotChangeEvent e, ItemStack item){}
+
+    /**
+     * Called whenever a player joins with this item
+     */
+    @ItemEvent("item")
+    public void onPlayerJoinWithItem(PlayerJoinEvent e, ItemStack item){}
+
+    /**
+     * Called whenever a player quits with this item
+     */
+    @ItemEvent("item")
+    public void onPlayerQuitWithItem(PlayerQuitEvent e, ItemStack item){}
+    /**
+     * Called whenever a player quits with this item
+     */
+    @ItemEvent
+    public void onPlayerInteractWithItemAtEntity(PlayerInteractAtEntityEvent e){}
 
     //endregion
 

@@ -478,8 +478,8 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
             placeSpot.getWorld().playSound(placeSpot, placeSound, 1, 1);
 
         //call anything set to happen when the block is placed
-        onPlaced(blockReplaced, itemPlaced, placer);
         ItemCallbackManager.invokeCallbacks(this, OnInteractionPlaced.class, null, interaction, itemPlaced, placer);
+        onPlaced(blockReplaced, itemPlaced, placer);
 
         return true;
     }
@@ -492,6 +492,12 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
     /*=================================================================================================
                         -  Events  -
     =================================================================================================*/
+
+    /**
+     * Called when the interaction is broken by whatever means
+     * @param interaction Interaction which was broken
+     */
+    public void onBroken(Interaction interaction){}
 
     /**
      * Called when the interaction entity is broken (damaged by other entity), Before breaking logic is done on LATE priority.
@@ -638,6 +644,7 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
             return;
 
         ItemCallbackManager.invokeCallbacks(this, OnInteractionBroken.class, null, blockInteraction);
+        onBroken(blockInteraction);
 
         if(isPlacedItem(blockInteraction))
             //first delete the block

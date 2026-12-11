@@ -2,7 +2,9 @@ package arnett.customItemsAPI;
 
 import arnett.customItemsAPI.items.ItemLibrary;
 import arnett.customItemsAPI.items.modules.callbacks.ItemCallbackManager;
+import arnett.customItemsAPI.items.modules.callbacks.annotations.ItemGiveCommand;
 import arnett.customItemsAPI.items.modules.callbacks.annotations.OnRegistration;
+import ca.spottedleaf.concurrentutil.util.Priority;
 import cd.arnett.caddamands.cattamands.arguments.Cattarameter;
 import cd.arnett.caddamands.cattamands.cattamand.Cattamand;
 import cd.arnett.caddamands.cattamands.cattamand.LiteralCattamand;
@@ -23,8 +25,10 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.event.EventPriority;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 
 public final class ItemManager {
 
@@ -91,16 +95,6 @@ public final class ItemManager {
     public static void registerItems(JavaPlugin plugin, List<ItemLibrary> items)
     {
 
-        items.forEach(item -> {
-            ItemCallbackManager.invokeCallbacks(item, OnRegistration.class);
-
-            //track event callbacks
-            ItemCallbackManager.loadEventCallbacks(item.getClass());
-
-            //track generic callbacks
-            ItemCallbackManager.loadTackedCallbacks(item.getClass());
-        });
-
         //fill items map
         addItems(items);
 
@@ -113,6 +107,17 @@ public final class ItemManager {
             {
                 listenToInventoryMovement = true;
             }
+        });
+
+        items.forEach(item -> {
+
+            //track event callbacks
+            ItemCallbackManager.loadEventCallbacks(item.getClass());
+
+            //track generic callbacks
+            ItemCallbackManager.loadTackedCallbacks(item.getClass());
+            System.out.println("calling regtistration for item " + item.name());
+            ItemCallbackManager.invokeCallbacks(item, OnRegistration.class);
         });
     }
 
@@ -149,7 +154,20 @@ public final class ItemManager {
         ArrayList<Cattamand> giveCommands = new ArrayList<>();
 
         items.forEach(( item, lib) -> {
-            giveCommands.add(lib.giveItemCommand());
+
+            AtomicReference<Cattamand> highestPriorityCommand = new AtomicReference<>(lib.giveItemCommand());
+            AtomicReference<EventPriority> highestPriority = new AtomicReference<>(EventPriority.LOWEST);
+
+            ItemCallbackManager.invokeCallbacks(lib, ItemGiveCommand.class, (cmd, ann) -> {
+                var priority =((ItemGiveCommand)ann).priority();
+                if(highestPriorityCommand.get() == null || highestPriority.get().getSlot() < priority.getSlot())
+                {
+                    highestPriority.set(priority);
+                    highestPriorityCommand.set((Cattamand)cmd);
+                }
+            });
+
+            giveCommands.add(highestPriorityCommand.get());
         });
 
         //register the give commands of the items
