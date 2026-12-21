@@ -2,14 +2,10 @@ package arnett.customItemsAPI;
 
 import arnett.customItemsAPI.Listeners.GeneralItemListener;
 import arnett.customItemsAPI.items.modules.callbacks.ItemCallbackManager;
-import arnett.customItemsAPI.items.data.annotations.ProvideDataEntry;
-import arnett.customItemsAPI.items.data.annotations.ProvidePlacementDataEntry;
-import arnett.customItemsAPI.items.modules.callbacks.annotations.*;
+import arnett.customItemsAPI.items.modules.test.GlowTesterLibrary;
 import com.jeff_media.customblockdata.CustomBlockData;
 import fr.skytasul.glowingentities.GlowingEntities;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
-import org.bukkit.Bukkit;
-import org.bukkit.event.EventPriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.logging.Logger;
@@ -62,6 +58,9 @@ public final class CustomItemsAPI extends JavaPlugin {
         CustomBlockData.registerListener(this);
 
         ItemCallbackManager.registerTrackedCallbacks();
+        glowHelper = new GlowingEntities(this);
+
+        ItemManager.registerItem(this, new GlowTesterLibrary());
     }
 
     @Override

@@ -134,6 +134,7 @@ public class GeneralItemListener implements Listener {
 
         //call its use function
         ItemCallbackManager.invokeEventCallbacks(lib, e);
+        ItemCallbackManager.invokeEventCallbacks(lib, e, "item", used);
     }
 
     void blockInteractCheck(PlayerInteractEvent e)

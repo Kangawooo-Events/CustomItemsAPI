@@ -38,10 +38,12 @@ public class DisplayHelper {
      * @param textColor Color for the entity to glow
      */
     public static void setGlowForPlayer(Entity entity, Player player, NamedTextColor textColor) throws ReflectiveOperationException {
-            CustomItemsAPI.singleton.getGlowHelper().setGlowing(entity, player, ChatColor.valueOf(textColor.toString().toUpperCase(Locale.ROOT)));
+        System.out.println("ADDING COLLOR " + textColor + " - " + ChatColor.valueOf(textColor.toString().toUpperCase(Locale.ROOT)));
+        CustomItemsAPI.singleton.getGlowHelper().setGlowing(entity, player, ChatColor.valueOf(textColor.toString().toUpperCase(Locale.ROOT)));
     }
 
     public static void unsetGlowForPlayer(Entity entity, Player player) throws ReflectiveOperationException {
+        System.out.println("REMOVING COLLOR ");
         CustomItemsAPI.singleton.getGlowHelper().unsetGlowing(entity, player);
     }
 

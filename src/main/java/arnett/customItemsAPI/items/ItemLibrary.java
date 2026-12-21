@@ -13,6 +13,7 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import io.papermc.paper.event.player.PlayerInventorySlotChangeEvent;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.minecraft.world.item.Items;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
@@ -401,11 +402,18 @@ public abstract class ItemLibrary {
      */
     @ItemEvent("item")
     public void onPlayerQuitWithItem(PlayerQuitEvent e, ItemStack item){}
+
     /**
-     * Called whenever a player quits with this item
+     * Called whenever a player interacts at an entity with an item
      */
     @ItemEvent
     public void onPlayerInteractWithItemAtEntity(PlayerInteractAtEntityEvent e){}
+
+    /**
+     * Called whenever a player interacts at an entity with an item
+     */
+    @ItemEvent("item")
+    public void onPlayerInteractWithItemAtEntity(PlayerInteractAtEntityEvent e, ItemStack item){}
 
     //endregion
 
