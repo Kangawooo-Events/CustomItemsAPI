@@ -1,9 +1,8 @@
 package arnett.customItemsAPI.items;
 
 import arnett.customItemsAPI.items.modules.callbacks.ItemCallbackManager;
-import arnett.customItemsAPI.items.modules.callbacks.annotations.ItemGiveCommand;
-import arnett.customItemsAPI.items.modules.callbacks.annotations.ItemEvent;
-import arnett.customItemsAPI.items.modules.callbacks.annotations.ModifyNewItemMeta;
+import arnett.customItemsAPI.items.modules.callbacks.annotations.OnItemEvent;
+import arnett.customItemsAPI.items.modules.callbacks.annotations.events.OnNewItemMeta;
 import cd.arnett.caddamands.cattamands.arguments.ArgumentHelper;
 import cd.arnett.caddamands.cattamands.arguments.Cattarameter;
 import cd.arnett.caddamands.cattamands.cattamand.Cattamand;
@@ -13,11 +12,9 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import io.papermc.paper.event.player.PlayerInventorySlotChangeEvent;
 import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.minecraft.world.item.Items;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
@@ -226,7 +223,7 @@ public abstract class ItemLibrary {
         meta.itemName(MiniMessage.miniMessage().deserialize(displayName()));
 
         //do other item meta things
-        ItemCallbackManager.invokeCallbacks(this, ModifyNewItemMeta.class, null, meta);
+        ItemCallbackManager.invokeCallbacks(this, OnNewItemMeta.class, null, meta);
 
         return meta;
     }
@@ -330,38 +327,38 @@ public abstract class ItemLibrary {
     /**
      * Called whenever the Item is used (Right/Left click with item in hand)
      */
-    @ItemEvent
+    @OnItemEvent
     public void onItemUsed(PlayerInteractEvent e) {}
 
     /**
      * Called whenever the Item is used to attack another entity
      */
-    @ItemEvent
+    @OnItemEvent
     public void onItemUsedInAttack(EntityDamageByEntityEvent e) {return;}
 
     /**
      * Called whenever the Item is used to attack another entity (overload with more info)
      */
-    @ItemEvent("item")
+    @OnItemEvent("item")
     public void onItemUsedInAttack(EntityDamageByEntityEvent e, ItemStack item) {return;}
 
     /**
      * Called whenever the Item is picked up by a player
      */
-    @ItemEvent
+    @OnItemEvent
     public void onEntityPickupItem(EntityPickupItemEvent e){}
 
     /**
      * Called whenever the Item is picked up by a player specifically
      */
-    @ItemEvent("player")
+    @OnItemEvent("player")
     public void onPlayerPickupItem(EntityPickupItemEvent e, Player player){return;}
 
 
     /**
      * Called whenever the Item is dropped by a player
      */
-    @ItemEvent
+    @OnItemEvent
     public void onPlayerDropItem(PlayerDropItemEvent e){}
 
     /**
@@ -370,7 +367,7 @@ public abstract class ItemLibrary {
      * It is like this to save on performance since this is a very common event,<br>
      * (subcall of onItemChangePlayerInventorySlot)
      * */
-    @ItemEvent
+    @OnItemEvent
     public void onItemChangePlayerInventorySlot(PlayerInventorySlotChangeEvent e){}
 
     /**
@@ -379,7 +376,7 @@ public abstract class ItemLibrary {
      * It is like this to save on performance since this is a very common event,<br>
      * (subcall of onItemChangePlayerInventorySlot)
      */
-    @ItemEvent("enter")
+    @OnItemEvent("enter")
     public void onItemEnterPlayerInventorySlot(PlayerInventorySlotChangeEvent e, ItemStack item){}
 
     /**
@@ -388,31 +385,31 @@ public abstract class ItemLibrary {
      * It is like this to save on performance since this is a very common event,<br>
      * (subcall of onItemChangePlayerInventorySlot)
      */
-    @ItemEvent("exit")
+    @OnItemEvent("exit")
     public void onItemExitPlayerInventorySlot(PlayerInventorySlotChangeEvent e, ItemStack item){}
 
     /**
      * Called whenever a player joins with this item
      */
-    @ItemEvent("item")
+    @OnItemEvent("item")
     public void onPlayerJoinWithItem(PlayerJoinEvent e, ItemStack item){}
 
     /**
      * Called whenever a player quits with this item
      */
-    @ItemEvent("item")
+    @OnItemEvent("item")
     public void onPlayerQuitWithItem(PlayerQuitEvent e, ItemStack item){}
 
     /**
      * Called whenever a player interacts at an entity with an item
      */
-    @ItemEvent
+    @OnItemEvent
     public void onPlayerInteractWithItemAtEntity(PlayerInteractAtEntityEvent e){}
 
     /**
      * Called whenever a player interacts at an entity with an item
      */
-    @ItemEvent("item")
+    @OnItemEvent("item")
     public void onPlayerInteractWithItemAtEntity(PlayerInteractAtEntityEvent e, ItemStack item){}
 
     //endregion

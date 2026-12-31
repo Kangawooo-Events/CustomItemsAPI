@@ -1,16 +1,10 @@
-package arnett.customItemsAPI.Helpers;
+package arnett.customItemsAPI.helpers;
 
-import io.papermc.paper.registry.RegistryAccess;
-import io.papermc.paper.registry.RegistryKey;
-import net.kyori.adventure.key.Key;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.Container;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.type.*;
-import org.bukkit.inventory.meta.trim.TrimPattern;
-
-import java.util.Objects;
 
 public class BlockHelper {
 

@@ -4,8 +4,8 @@ import arnett.customItemsAPI.items.ItemLibrary;
 import arnett.customItemsAPI.items.data.annotations.ProvideDataEntry;
 import arnett.customItemsAPI.items.data.annotations.ProvidePlacementDataEntry;
 import arnett.customItemsAPI.items.modules.callbacks.annotations.*;
+import arnett.customItemsAPI.items.modules.callbacks.annotations.events.*;
 import com.google.common.collect.HashBasedTable;
-import com.google.common.collect.TreeBasedTable;
 import org.apache.commons.lang3.ClassUtils;
 import org.apache.commons.lang3.reflect.MethodUtils;
 import org.bukkit.event.Event;
@@ -15,11 +15,10 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.*;
 import java.util.function.BiConsumer;
-import java.util.function.Function;
 
 public class ItemCallbackManager {
 
-    static HashBasedTable<Class<? extends ItemLibrary>, Class<? extends Event>, LinkedHashMap<Method, ItemEvent>>
+    static HashBasedTable<Class<? extends ItemLibrary>, Class<? extends Event>, LinkedHashMap<Method, OnItemEvent>>
             eventCallbacks = HashBasedTable.create();
     static HashBasedTable<Class<?>, Class<? extends Annotation>, Map<Method, Annotation>> trackedCallbacks = HashBasedTable.create();
     static HashSet<Class<? extends Annotation>> trackedAnnotationTypes = new HashSet<>();
@@ -92,14 +91,14 @@ public class ItemCallbackManager {
         var callbacks = trackedCallbacks.row(object.getClass()).getOrDefault(type, getAnnotationMap(type));
         System.out.println("Invoking Callback " + object.getClass().getSimpleName() + ":" + type.getTypeName() + " - " + callbacks.size());
 
-
         callbacks.forEach((method, annotation) -> {
             try {
                 if(foreachResult != null)
-                    foreachResult.accept(method.invoke(object, params), annotation);
+                    foreachResult.accept(method.invoke(object, Arrays.copyOfRange(params, 0, method.getParameterCount())), annotation);
                 else
-                    method.invoke(object, params);
-            } catch (IllegalAccessException | InvocationTargetException e) {
+                    method.invoke(object, Arrays.copyOfRange(params, 0, method.getParameterCount()));
+            } catch (Exception e) {
+                System.out.println("Failure " + method.getName() + " - " + method.getDeclaringClass().getName() );
                 throw new RuntimeException(e);
             }
         });
@@ -122,10 +121,10 @@ public class ItemCallbackManager {
 
             //sort annotations by priority
             var sortedAnnotations = annotations.stream().filter(
-                    annotation -> annotation instanceof ItemEvent
-            ).map(ItemEvent.class::cast).sorted(Comparator.comparing(ItemEvent::priority)).toList();
+                    annotation -> annotation instanceof OnItemEvent
+            ).map(OnItemEvent.class::cast).sorted(Comparator.comparing(OnItemEvent::priority)).toList();
 
-            for (ItemEvent annotation : sortedAnnotations)
+            for (OnItemEvent annotation : sortedAnnotations)
             {
                 var first = method.getParameterTypes()[0];
                 if (Event.class.isAssignableFrom(first))
@@ -173,7 +172,7 @@ public class ItemCallbackManager {
                     for (int i = 0; i < params.length; i++) {
                         combinedParams[i + 1] = params[i];
                     }
-                    method.invoke(library, combinedParams);
+                    method.invoke(library, Arrays.copyOfRange(combinedParams, 0, method.getParameterCount()));
                 }
             } catch (Exception e) {
                 System.err.println("Unable to invoke " + library.name() + "'s " + event.getEventName() + ":" + altTag + " function.");
@@ -245,17 +244,17 @@ public class ItemCallbackManager {
     {
         ItemCallbackManager.trackAnnotation(ProvideDataEntry.class);
         ItemCallbackManager.trackAnnotation(ProvidePlacementDataEntry.class);
-        ItemCallbackManager.trackAnnotation(ItemGiveCommand.class);
+        ItemCallbackManager.trackAnnotation(ProvideGiveCattamand.class);
 
-        ItemCallbackManager.trackAnnotation(ModifyNewItemMeta.class, (a, b) -> {
-            ModifyNewItemMeta annA = MethodUtils.getAnnotation(a, ModifyNewItemMeta.class, true, false);
-            ModifyNewItemMeta annB = MethodUtils.getAnnotation(b, ModifyNewItemMeta.class, true, false);
+        ItemCallbackManager.trackAnnotation(OnNewItemMeta.class, (a, b) -> {
+            OnNewItemMeta annA = MethodUtils.getAnnotation(a, OnNewItemMeta.class, true, false);
+            OnNewItemMeta annB = MethodUtils.getAnnotation(b, OnNewItemMeta.class, true, false);
 
             return Integer.compare(annB.priority().getSlot(), annA.priority().getSlot());
         });
-        ItemCallbackManager.trackAnnotation(OnBlockDropItems.class, (a, b) -> {
-            OnBlockDropItems annA = MethodUtils.getAnnotation(a, OnBlockDropItems.class, true, false);
-            OnBlockDropItems annB = MethodUtils.getAnnotation(b, OnBlockDropItems.class, true, false);
+        ItemCallbackManager.trackAnnotation(OnDropItems.class, (a, b) -> {
+            OnDropItems annA = MethodUtils.getAnnotation(a, OnDropItems.class, true, false);
+            OnDropItems annB = MethodUtils.getAnnotation(b, OnDropItems.class, true, false);
 
             return Integer.compare(annB.priority().getSlot(), annA.priority().getSlot());
         });
@@ -265,21 +264,51 @@ public class ItemCallbackManager {
 
             return Integer.compare(annB.priority().getSlot(), annA.priority().getSlot());
         });
-        ItemCallbackManager.trackAnnotation(OnInteractionDropItems.class, (a, b) -> {
-            OnInteractionDropItems annA = MethodUtils.getAnnotation(a, OnInteractionDropItems.class, true, false);
-            OnInteractionDropItems annB = MethodUtils.getAnnotation(b, OnInteractionDropItems.class, true, false);
+        ItemCallbackManager.trackAnnotation(OnDropItems.class, (a, b) -> {
+            OnDropItems annA = MethodUtils.getAnnotation(a, OnDropItems.class, true, false);
+            OnDropItems annB = MethodUtils.getAnnotation(b, OnDropItems.class, true, false);
 
             return Integer.compare(annB.priority().getSlot(), annA.priority().getSlot());
         });
-        ItemCallbackManager.trackAnnotation(OnInteractionBroken.class, (a, b) -> {
-            OnInteractionBroken annA = MethodUtils.getAnnotation(a, OnInteractionBroken.class, true, false);
-            OnInteractionBroken annB = MethodUtils.getAnnotation(b, OnInteractionBroken.class, true, false);
+        ItemCallbackManager.trackAnnotation(OnBroken.class, (a, b) -> {
+            OnBroken annA = MethodUtils.getAnnotation(a, OnBroken.class, true, false);
+            OnBroken annB = MethodUtils.getAnnotation(b, OnBroken.class, true, false);
 
             return Integer.compare(annB.priority().getSlot(), annA.priority().getSlot());
         });
-        ItemCallbackManager.trackAnnotation(OnInteractionPlaced.class, (a, b) -> {
-            OnInteractionPlaced annA = MethodUtils.getAnnotation(a, OnInteractionPlaced.class, true, false);
-            OnInteractionPlaced annB = MethodUtils.getAnnotation(b, OnInteractionPlaced.class, true, false);
+        ItemCallbackManager.trackAnnotation(OnPlaced.class, (a, b) -> {
+            OnPlaced annA = MethodUtils.getAnnotation(a, OnPlaced.class, true, false);
+            OnPlaced annB = MethodUtils.getAnnotation(b, OnPlaced.class, true, false);
+
+            return Integer.compare(annB.priority().getSlot(), annA.priority().getSlot());
+        });
+        ItemCallbackManager.trackAnnotation(OnLoad.class, (a, b) -> {
+            OnLoad annA = MethodUtils.getAnnotation(a, OnLoad.class, true, false);
+            OnLoad annB = MethodUtils.getAnnotation(b, OnLoad.class, true, false);
+
+            return Integer.compare(annB.priority().getSlot(), annA.priority().getSlot());
+        });
+        ItemCallbackManager.trackAnnotation(OnUnload.class, (a, b) -> {
+            OnUnload annA = MethodUtils.getAnnotation(a, OnUnload.class, true, false);
+            OnUnload annB = MethodUtils.getAnnotation(b, OnUnload.class, true, false);
+
+            return Integer.compare(annB.priority().getSlot(), annA.priority().getSlot());
+        });
+        ItemCallbackManager.trackAnnotation(OnBrokenByPlayer.class, (a, b) -> {
+            OnBrokenByPlayer annA = MethodUtils.getAnnotation(a, OnBrokenByPlayer.class, true, false);
+            OnBrokenByPlayer annB = MethodUtils.getAnnotation(b, OnBrokenByPlayer.class, true, false);
+
+            return Integer.compare(annB.priority().getSlot(), annA.priority().getSlot());
+        });
+        ItemCallbackManager.trackAnnotation(OnInteractUsingItem.class, (a, b) -> {
+            OnInteractUsingItem annA = MethodUtils.getAnnotation(a, OnInteractUsingItem.class, true, false);
+            OnInteractUsingItem annB = MethodUtils.getAnnotation(b, OnInteractUsingItem.class, true, false);
+
+            return Integer.compare(annB.priority().getSlot(), annA.priority().getSlot());
+        });
+        ItemCallbackManager.trackAnnotation(OnInteractWithPlacement.class, (a, b) -> {
+            OnInteractWithPlacement annA = MethodUtils.getAnnotation(a, OnInteractWithPlacement.class, true, false);
+            OnInteractWithPlacement annB = MethodUtils.getAnnotation(b, OnInteractWithPlacement.class, true, false);
 
             return Integer.compare(annB.priority().getSlot(), annA.priority().getSlot());
         });

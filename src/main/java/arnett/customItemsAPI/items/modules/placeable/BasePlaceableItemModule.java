@@ -1,10 +1,14 @@
 package arnett.customItemsAPI.items.modules.placeable;
 
 import arnett.customItemsAPI.items.Directionality;
+import arnett.customItemsAPI.items.ItemLibrary;
 import arnett.customItemsAPI.items.modules.ItemModule;
+import arnett.customItemsAPI.items.modules.callbacks.ItemCallbackManager;
 import arnett.customItemsAPI.items.modules.callbacks.ItemEventPriority;
-import arnett.customItemsAPI.items.modules.callbacks.annotations.ItemEvent;
+import arnett.customItemsAPI.items.modules.callbacks.annotations.*;
+import arnett.customItemsAPI.items.modules.callbacks.annotations.events.*;
 import io.papermc.paper.event.player.PlayerPickItemEvent;
+import org.apache.commons.lang3.tuple.Pair;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -16,18 +20,25 @@ import org.bukkit.event.Event;
 import org.bukkit.event.block.BlockPhysicsEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
-import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
 
+import javax.annotation.OverridingMethodsMustInvokeSuper;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.UUID;
+import java.util.function.Function;
 
 /**
- * Abstract interface intended to be defined by inheriting interfaces not extended by a class
+ * Abstract Placeable Module is not meant to be implemented by a class, only a more spesefic interface
  */
-public interface BasePlaceableItemModule extends ItemModule {
+public interface BasePlaceableItemModule<T> extends ItemModule {
+
+    HashMap<NamespacedKey, Function<Object, ItemLibrary>> placeableObjectLibraryGetters = new HashMap<>();
 
     //region Abstract Properties
 
@@ -58,10 +69,10 @@ public interface BasePlaceableItemModule extends ItemModule {
 
     /**
      * returns the dropped items when a custom placement is broken
-     * @param fromBlock custom block where placement was broken
+     * @param fromPlacement custom placement which was broken
      * @return List of Dropped Items
      */
-    List<ItemStack> basicDroppedItems(Block fromBlock);
+    List<ItemStack> baseDroppedItems(T fromPlacement);
 
     //endregion
 
@@ -134,7 +145,7 @@ public interface BasePlaceableItemModule extends ItemModule {
     /**
      * Handles placement logic from an interaction event (non-placeable item used to place). Priority is LATE
      */
-    @ItemEvent(value = "place", priority = ItemEventPriority.LATE)
+    @OnItemEvent(value = "place", priority = ItemEventPriority.LATE)
     default void handleInteractionPlacement(PlayerInteractEvent e)
     {
         if (e.useItemInHand() == Event.Result.DENY)
@@ -150,18 +161,19 @@ public interface BasePlaceableItemModule extends ItemModule {
                 e.getClickedBlock().getRelative(e.getBlockFace());
 
         //try to place
-        if (place(placeAtBlock, placeAtBlock.getState(), e.getBlockFace(), e.getItem(), e.getPlayer(), e, false))
+        T placeable = place(placeAtBlock, placeAtBlock.getState(), e.getBlockFace(), e.getItem(), e.getPlayer(), e, false);
+        if (placeable != null)
         {
             //if placement was successful then swing the hand and invoke onPlace
             e.getPlayer().swingHand(e.getHand());
-            onPlaced(placeAtBlock, e.getItem(), e.getPlayer());
+            onPlaced(placeable, e.getItem(), e.getPlayer());
         }
     }
 
     /**
      * Handles placement logic from a place event (placeable item used to place). Priority is LATE
      */
-    @ItemEvent(priority = ItemEventPriority.LATE)
+    @OnItemEvent(priority = ItemEventPriority.LATE)
     default void handleBlockPlacement(BlockPlaceEvent e)
     {
         if(e.isCancelled())
@@ -182,7 +194,7 @@ public interface BasePlaceableItemModule extends ItemModule {
      * @param placementEvent generic cancelable placement event
      * @return was the placement a success
      */
-    boolean place(Block blockReplaced, BlockState oldBlockState, BlockFace faceClicked, ItemStack itemPlaced, Player placer, Cancellable placementEvent, boolean alreadyDroppedItem);
+    T place(Block blockReplaced, BlockState oldBlockState, BlockFace faceClicked, ItemStack itemPlaced, Player placer, Cancellable placementEvent, boolean alreadyDroppedItem);
 
 
 
@@ -342,6 +354,63 @@ public interface BasePlaceableItemModule extends ItemModule {
         return !(face == BlockFace.DOWN || face == BlockFace.UP || face == BlockFace.SELF);
     }
 
+    /**
+     * Returns this item's placement by the block it belongs to
+     * @param block Block which may or may not belong to this placement
+     * @return Placement
+     */
+    T getPlacement(Block block);
+
+    /**
+     * Gets the block location of a placement from the placement
+     * @param placement placement of this item
+     * @return block location
+     */
+    Location getPlacementLocation(T placement);
+
+    /**
+     * Gets an item library (return null if not present) from a placeable of this placeable's type
+     * @return Item Library, Null if not item placeable
+     */
+    ItemLibrary getSimilarPlacementLibrary(T placement);
+
+    /**
+     * here because java hates type casting for parameterized types
+     */
+    default Function<T, ItemLibrary> getSimilarPlacementLibraryFunction()
+    {
+        return this::getSimilarPlacementLibrary;
+    }
+
+    /**
+     * @return Namespaced key to identify what kind of placement logic this uses. This only matters up to the point
+     * that the class determines how a placement's library is identified
+     */
+    NamespacedKey placementType();
+
+    static ItemLibrary getLibraryFromPlaceable(Object placement)
+    {
+        System.out.println("Getting Library");
+
+        for (var getter : placeableObjectLibraryGetters.entrySet()) {
+            System.out.println("checking " + getter.getKey());
+            var result = getter.getValue().apply(placement);
+            if (result != null)
+                return result;
+            System.out.println("ABSOLUTE FAILURE");
+        }
+
+        return null;
+    }
+
+    @OnRegistration
+    default void registerLibraryPlacementGetters()
+    {
+        placeableObjectLibraryGetters.computeIfAbsent(placementType(), (a) ->
+                (Function<Object, ItemLibrary>) getSimilarPlacementLibraryFunction()
+        );
+    }
+
     //endregion
 
 
@@ -355,31 +424,47 @@ public interface BasePlaceableItemModule extends ItemModule {
     /**
      * Called before this item is middle click picked and the pickItem() function has run on LATE Priotiry.
      */
-    @ItemEvent
+    @OnItemEvent
     default void onPickItem(PlayerPickItemEvent e){}
 
     /**
      * Called whenever this block is caught in a block physics update
      * @param e BlockPhysicsEvent
      */
-    @ItemEvent
+    @OnItemEvent
     default void onBlockPhysicsUpdate(BlockPhysicsEvent e){}
 
 
     /**
-     * Called whenever a placement interaction is made with an instance of this item. runs before any placement
-     * logic is done (logic is done on LATE priority, this is NORMAL)
-     * @param e PlayerInteractEvent
+     * Called whenever the placement is broken
+     * @param placement placement which was broken
+     * @param dropItems player who broke the block
      */
-    @ItemEvent("place")
-    default void onPlacementInteraction(PlayerInteractEvent e){}
+    @OnBroken
+    default void onBroken(T placement, boolean dropItems)
+    {
+
+    }
 
     /**
-     * Called whenever the placed block is broken, called before break logic is run
-     * @param placedBlock placed block which was broken
+     * Called whenever the placement is broken by a player
+     * @param placement placement which was broken
      * @param breaker player who broke the block
      */
-    default void onPlacementBroken(Block placedBlock, Entity breaker, Cancellable event)
+    @OnBrokenByPlayer
+    default void onBrokenByPlayer(T placement, Player breaker)
+    {
+
+    }
+
+    /**
+     * Called when a player interacts with this placeable
+     * @param placement
+     * @param handUsed hand used to interact
+     * @param player Player who interacted with this placeable
+     */
+    @OnInteractWithPlacement
+    default void onInteracted(T placement, EquipmentSlot handUsed, Player player)
     {
 
     }
@@ -387,11 +472,12 @@ public interface BasePlaceableItemModule extends ItemModule {
 
     /**
      * Called whenever a placement of this block is successful (Not an Item Event, this has no event attached)
-     * @param blockReplaced The block which was replaced with the placed block
+     * @param placement The placement which was created
      * @param itemPlaced The item which placed
      * @param placer Player placing the block
      */
-    default void onPlaced(Block blockReplaced, ItemStack itemPlaced, Player placer)
+    @OnPlaced
+    default void onPlaced(T placement, ItemStack itemPlaced, Player placer)
     {
 
     }
@@ -406,12 +492,20 @@ public interface BasePlaceableItemModule extends ItemModule {
                         -  Logic by Events  -
     =================================================================================================*/
 
+    /**
+     * Called by default when an explosion reaches this block.
+     * Calls the naturalBreakBlock function if we are not explosion resistant
+     */
+    default void explodeBlockLogic(Cancellable e, Block explodedPlacementBlock)
+    {
+        explodedLogic(e, getPlacement(explodedPlacementBlock));
+    }
 
     /**
      * Called by default when an explosion reaches this block.
      * Calls the naturalBreakBlock function if we are not explosion resistant
      */
-    default void explodedLogic(Cancellable e, Block explodedBlock)
+    default void explodedLogic(Cancellable e, T explodedPlacement)
     {
         if(e.isCancelled())
             return;
@@ -419,7 +513,7 @@ public interface BasePlaceableItemModule extends ItemModule {
         if(!explosionResistant())
         {
             //break it ourselves
-            naturalBlockBreak(explodedBlock, true);
+            naturalBreakPlacement(explodedPlacement, true);
         }
     }
 
@@ -433,12 +527,48 @@ public interface BasePlaceableItemModule extends ItemModule {
                         -  Breaking  -
     =================================================================================================*/
 
+
     /**
      * Call to break this custom block naturally at the given block location
-     * @param block block location of the custom placement
+     * @param placement the custom placement
      * @param dropItem should this drop an item
      */
-    void naturalBlockBreak(Block block, boolean dropItem);
+    @OverridingMethodsMustInvokeSuper
+    void naturalBreakPlacement(T placement, boolean dropItem);
+
+    /**
+     * Call to break this custom block naturally at the given block location
+     * @param block the block belonging to a custom placement
+     * @param dropItem should this drop an item
+     */
+    default void naturalBlockBreak(Block block, boolean dropItem)
+    {
+        naturalBreakPlacement(getPlacement(block), dropItem);
+    }
+
+    default List<ItemStack> getAllDroppedItems(T placement)
+    {
+        ArrayList<ItemStack> items = new ArrayList<>(baseDroppedItems(placement));
+
+        //get callback items
+        ItemCallbackManager.invokeCallbacks(
+                this,
+                OnDropItems.class,
+                (a, ann) -> {
+                    if(a instanceof ItemStack stack)
+                    {
+                        items.add(stack);
+                    }
+                    else if(a instanceof List<?> list)
+                    {
+                        items.addAll((List<ItemStack>)list);
+                    }
+                },
+                placement
+        );
+
+        return items;
+    }
 
     //endregion
 
@@ -455,7 +585,7 @@ public interface BasePlaceableItemModule extends ItemModule {
      * @param e pick item event
      */
     //todo make copy for interaction types as well
-    @ItemEvent(priority = ItemEventPriority.LATE)
+    @OnItemEvent(priority = ItemEventPriority.LATE)
     default void pickItem(PlayerPickItemEvent e)
     {
         if(e.isCancelled())
@@ -513,30 +643,6 @@ public interface BasePlaceableItemModule extends ItemModule {
 
         e.getPlayer().getInventory().setItemInMainHand(library.getItem());
     }
-
-
-    //endregion
-
-
-    //region Placement data
-
-    /*=================================================================================================
-                        -  Placement data  -
-    =================================================================================================*/
-
-
-    /**
-     * Gets the data container of the placed block, may return null if placed data tracking if fasle
-     */
-    PersistentDataContainer getPlacedItemData(Block placedItem);
-
-
-    /**
-     * Called to modify the placed item data
-     * @param pdc placed Item data
-     * @param placedItem item used to place
-     */
-    default void modifyNewPlacementItemData(PersistentDataContainer pdc, ItemStack placedItem, Player placer){}
 
 
     //endregion

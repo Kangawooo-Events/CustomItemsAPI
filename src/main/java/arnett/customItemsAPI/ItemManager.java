@@ -2,9 +2,10 @@ package arnett.customItemsAPI;
 
 import arnett.customItemsAPI.items.ItemLibrary;
 import arnett.customItemsAPI.items.modules.callbacks.ItemCallbackManager;
-import arnett.customItemsAPI.items.modules.callbacks.annotations.ItemGiveCommand;
-import arnett.customItemsAPI.items.modules.callbacks.annotations.OnRegistration;
-import ca.spottedleaf.concurrentutil.util.Priority;
+import arnett.customItemsAPI.items.modules.callbacks.annotations.ProvideGiveCattamand;
+import arnett.customItemsAPI.items.modules.callbacks.annotations.events.OnRegistration;
+import arnett.customItemsAPI.items.modules.placeable.blockState.BlockStateDataPlaceableItemLibrary;
+import arnett.customItemsAPI.items.modules.placeable.blockState.BlockStatePlaceableItemLibrary;
 import cd.arnett.caddamands.cattamands.arguments.Cattarameter;
 import cd.arnett.caddamands.cattamands.cattamand.Cattamand;
 import cd.arnett.caddamands.cattamands.cattamand.LiteralCattamand;
@@ -18,6 +19,7 @@ import org.bukkit.Keyed;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
 import org.bukkit.event.HandlerList;
@@ -29,6 +31,7 @@ import org.bukkit.event.EventPriority;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 
 public final class ItemManager {
 
@@ -42,6 +45,7 @@ public final class ItemManager {
     public static boolean listenToInventoryMovement = false;
 
     static HashMap<NamespacedKey, ItemLibrary> items = new HashMap<>();
+    static HashMap<BlockData, NamespacedKey> itemsByBlockData = new HashMap<>();
     static HashSet<Material> customItemMaterials = new HashSet<>();
 
     //endregion
@@ -123,15 +127,24 @@ public final class ItemManager {
 
     /**
      * Adds a list of ItemLibraries to the registered custom Items
-     * @param items List of Items to add
+     * @param addedItems List of Items to add
      */
-    static void addItems(List<ItemLibrary> items)
+    static void addItems(List<ItemLibrary> addedItems)
     {
         //add all the items to the item map
-        for(ItemLibrary item : items)
+        for(ItemLibrary item : addedItems)
         {
             customItemMaterials.add(item.baseMaterial());
             ItemManager.items.put(item.identifier(), item);
+
+            if(item instanceof BlockStatePlaceableItemLibrary bsp)
+            {
+                if(itemsByBlockData.containsKey(bsp.overridedBlockData()))
+                    CustomItemsAPI.logger.warning("TWO ITEMS ADDED SHARE A BLOCK STATE:" +
+                            bsp.name() + " & " + items.get(itemsByBlockData.get(bsp.overridedBlockData())).name());
+
+                itemsByBlockData.put(bsp.overridedBlockData(), bsp.identifier());
+            }
         }
     }
 
@@ -158,8 +171,8 @@ public final class ItemManager {
             AtomicReference<Cattamand> highestPriorityCommand = new AtomicReference<>(lib.giveItemCommand());
             AtomicReference<EventPriority> highestPriority = new AtomicReference<>(EventPriority.LOWEST);
 
-            ItemCallbackManager.invokeCallbacks(lib, ItemGiveCommand.class, (cmd, ann) -> {
-                var priority =((ItemGiveCommand)ann).priority();
+            ItemCallbackManager.invokeCallbacks(lib, ProvideGiveCattamand.class, (cmd, ann) -> {
+                var priority =((ProvideGiveCattamand)ann).priority();
                 if(highestPriorityCommand.get() == null || highestPriority.get().getSlot() < priority.getSlot())
                 {
                     highestPriority.set(priority);
@@ -355,11 +368,30 @@ public final class ItemManager {
 
     /**
      * Gets an ItemLibrary Object which corresponds to a given CustomBlockData
-     * @param data Custom Block Data to check
-     * @return A new ItemLibrary insance, Null if none was found
+     * @param block block check
+     * @return A new ItemLibrary instance, Null if none was found
      */
-    public static ItemLibrary getBlockLibrary(CustomBlockData data)
+    public static ItemLibrary getLibrary(Block block)
     {
+        if(!CustomBlockData.hasCustomBlockData(block, CustomItemsAPI.singleton))
+        {
+            //check if block state is one which we track
+            var key = itemsByBlockData.get(block.getBlockData());
+
+            if(key == null)
+                return null;
+
+            var lib = items.get(key);
+
+            //make sure block state library is not one which stores data
+            if(lib instanceof BlockStateDataPlaceableItemLibrary)
+                return null;
+
+            return lib;
+        }
+
+        var data = new CustomBlockData(block, CustomItemsAPI.singleton);
+
         //is this a custom item?
         if(!data.has(ItemLibrary.customItemTag))
             return null;
@@ -368,10 +400,6 @@ public final class ItemManager {
 
         //was it a namespace (did someone screw up storing this correctly check)
         if(itemType == null)
-            return null;
-
-        //is this one in this manager?
-        if(!items.containsKey(itemType))
             return null;
 
         //it is an item in this manager
@@ -422,22 +450,6 @@ public final class ItemManager {
         return getLibrary(interaction);
     }
 
-
-    /**
-     * Gets an ItemLibrary Object which corresponds to a given block
-     * @param block block to check
-     * @return A new ItemLibrary insance, Null if none was found
-     */
-    public static ItemLibrary getLibrary(Block block)
-    {
-        if(block == null)
-            return null;
-
-        if(!CustomBlockData.hasCustomBlockData(block, CustomItemsAPI.singleton))
-            return null;
-
-        return getBlockLibrary(new CustomBlockData(block, CustomItemsAPI.singleton));
-    }
 
     //endregion
 

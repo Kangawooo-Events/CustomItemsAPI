@@ -1,21 +1,21 @@
 package arnett.customItemsAPI.items.modules.placeable.attachable;
 
 import arnett.customItemsAPI.CustomItemsAPI;
-import arnett.customItemsAPI.items.modules.callbacks.annotations.ItemEvent;
-import arnett.customItemsAPI.items.modules.placeable.BasePlaceableItemModule;
+import arnett.customItemsAPI.items.modules.callbacks.annotations.OnItemEvent;
+import arnett.customItemsAPI.items.modules.placeable.BaseDataPlaceableItemModule;
 import com.jeff_media.customblockdata.CustomBlockData;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.event.block.BlockPhysicsEvent;
 import org.bukkit.persistence.PersistentDataType;
 
-public interface AttachmentPlacementModule extends BasePlaceableItemModule {
+public interface AttachmentPlacementModule<T> extends BaseDataPlaceableItemModule<T> {
 
     /**
      * Called when the block instance at this custom item's placement is located at is updated by block physics
      * @param e BlockPhysicsEvent
      */
-    @ItemEvent()
+    @OnItemEvent()
     default void attachmentBlockPhysicsUpdate(BlockPhysicsEvent e) {
         System.out.println("physicis!");
         System.out.println("breakable directionality! " + placementDirection(e.getBlock()));

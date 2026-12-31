@@ -1,20 +1,18 @@
-package arnett.customItemsAPI.Listeners;
+package arnett.customItemsAPI.listeners;
 
-import arnett.customItemsAPI.Helpers.BlockHelper;
+import arnett.customItemsAPI.helpers.BlockHelper;
 import arnett.customItemsAPI.items.modules.callbacks.ItemCallbackManager;
-import arnett.customItemsAPI.items.modules.placeable.interactor.InteractorPlaceableItemLibrary;
+import arnett.customItemsAPI.items.modules.callbacks.annotations.events.OnInteractUsingItem;
+import arnett.customItemsAPI.items.modules.placeable.BaseDataPlaceableItemModule;
 import arnett.customItemsAPI.CustomItemsAPI;
-import arnett.customItemsAPI.Helpers.WorldGuardHelper;
+import arnett.customItemsAPI.helpers.WorldGuardHelper;
 import arnett.customItemsAPI.ItemManager;
-import arnett.customItemsAPI.items.modules.placeable.blockState.BlockStatePlaceableItemLibrary;
 import arnett.customItemsAPI.items.modules.placeable.BasePlaceableItemModule;
 import arnett.customItemsAPI.items.ItemLibrary;
-import com.jeff_media.customblockdata.events.CustomBlockDataRemoveEvent;
 import io.papermc.paper.event.player.PlayerInventorySlotChangeEvent;
 import io.papermc.paper.event.player.PlayerPickItemEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.FluidCollisionMode;
-import org.bukkit.Material;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
 import org.bukkit.block.Crafter;
@@ -24,17 +22,13 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.*;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.*;
-import org.bukkit.event.world.EntitiesLoadEvent;
-import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.persistence.PersistentDataType;
 
 import java.util.*;
 
@@ -51,7 +45,6 @@ public class GeneralItemListener implements Listener {
     public void onPlaceBlock(BlockPlaceEvent e)
     {
         //check if this is taken by a custom block
-        //do a thorough check here because we can't do the quick exit if it is not a listed material type
         if(ItemManager.getLibrary(e.getBlock()) != null)
         {
             e.setCancelled(true);
@@ -64,33 +57,7 @@ public class GeneralItemListener implements Listener {
         if(lib == null)
             return;
 
-        if(lib instanceof BlockStatePlaceableItemLibrary)
-            ItemCallbackManager.invokeEventCallbacks(lib, e);
-    }
-
-    @EventHandler
-    public void onBlockRemovedByPlayer(BlockBreakEvent e)
-    {
-        //get custom data (getLibrary has a quick exit)
-        ItemLibrary lib = ItemManager.getLibrary(e.getBlock());
-
-        //is this a custom item
-        if(lib == null)
-            return;
-
-        //call generic
-        if(lib instanceof BasePlaceableItemModule basePlaceableItemModule)
-        {
-            //call item's break function
-            basePlaceableItemModule.onPlacementBroken(e.getBlock(), e.getPlayer(), e);
-            ItemCallbackManager.invokeEventCallbacks(lib, e);
-        }
-
-        //call specific
-        if(lib instanceof BlockStatePlaceableItemLibrary blockStateData)
-            //call item's break function
-            blockStateData.onBlockBroken(e);
-
+        ItemCallbackManager.invokeEventCallbacks(lib, e);
     }
 
     //endregion
@@ -105,10 +72,31 @@ public class GeneralItemListener implements Listener {
     @EventHandler
     public void onInteract(PlayerInteractEvent e)
     {
-        //block clicked
-        blockInteractCheck(e);
+        //check the item used
+        ItemLibrary lib = ItemManager.getLibrary(e.getItem());
 
-        itemInteractCheck(e);
+        //is this a custom item
+        if(lib == null)
+            return;
+
+        if(lib instanceof BasePlaceableItemModule && isPlacementInteraction(e))
+        {
+            //call item's place function
+            ItemCallbackManager.invokeEventCallbacks(lib, e, "place");
+        }
+        else
+        {
+            //call its use function
+            ItemCallbackManager.invokeCallbacks(
+                    lib,
+                    OnInteractUsingItem.class,
+                    null,
+                    e.getItem(),
+                    e.getHand(),
+                    e.getPlayer()
+            );
+            ItemCallbackManager.invokeEventCallbacks(lib, e);
+        }
     }
 
     @EventHandler
@@ -135,54 +123,6 @@ public class GeneralItemListener implements Listener {
         //call its use function
         ItemCallbackManager.invokeEventCallbacks(lib, e);
         ItemCallbackManager.invokeEventCallbacks(lib, e, "item", used);
-    }
-
-    void blockInteractCheck(PlayerInteractEvent e)
-    {
-        if(e.getClickedBlock() == null)
-            return;
-
-        ItemLibrary data = ItemManager.getLibrary(e.getClickedBlock());
-
-        //is this a custom item
-        if(data == null)
-            return;
-
-        //world guard check
-        if(!data.overrideWorldGuardInteract() &&
-                !WorldGuardHelper.canWorldGuardInteract(e.getPlayer(), e.getClickedBlock().getLocation()))
-        {
-            e.setCancelled(true);
-            return;
-        }
-
-        //they are interacting with a placeable block
-        if(data instanceof BlockStatePlaceableItemLibrary blockStateData)
-        {
-            //call item's interact function
-            blockStateData.onBlockInteracted(e);
-        }
-    }
-
-    void itemInteractCheck(PlayerInteractEvent e)
-    {
-        //check the item used
-        ItemLibrary lib = ItemManager.getLibrary(e.getItem());
-
-        //is this a custom item
-        if(lib == null)
-            return;
-
-        if(lib instanceof BasePlaceableItemModule && isPlacementInteraction(e))
-        {
-            //call item's place function
-            ItemCallbackManager.invokeEventCallbacks(lib, e, "place");
-        }
-        else
-        {
-            //call its use function
-            ItemCallbackManager.invokeEventCallbacks(lib, e);
-        }
     }
 
     boolean isPlacementInteraction(PlayerInteractEvent e)
@@ -331,62 +271,11 @@ public class GeneralItemListener implements Listener {
                 return;
 
             //it is a custom item
-            if(lib instanceof BlockStatePlaceableItemLibrary blockStateLib)
+            if(lib instanceof BasePlaceableItemModule<?> blockStateLib)
             {
                 ItemCallbackManager.invokeEventCallbacks(lib, e);
                 ItemCallbackManager.invokeEventCallbacks(lib, e, "block", block);
-                blockStateLib.explodedLogic(e, block);
-            }
-        });
-
-        //check for nearby interactors
-
-        //get the radius first since there's no getRadius on this thing >:(
-        double radius = 4.0f;
-
-        if(e.getEntity() instanceof Explosive exp)
-        {
-            if(e.getEntity().getType() == EntityType.BREEZE_WIND_CHARGE ||
-                    e.getEntity().getType() ==EntityType.WIND_CHARGE)
-            {
-                return;
-            }
-            //yield for explosive is different from the event which gives the block break %
-            radius = exp.getYield() * .75f;
-        }
-        else if(e.getEntity().getType() == EntityType.WITHER_SKULL)
-        {
-            radius = 2;
-        }
-        else if(e.getEntity().getType() == EntityType.END_CRYSTAL)
-        {
-            radius = 6;
-        }
-        else if(e.getEntity() != null && e.getEntity().getPersistentDataContainer().has(BasePlaceableItemModule.explosiveRangeNamespace))
-        {
-            //maybe a custom explosive, so check it's explosive pdc
-            radius = e.getEntity().getPersistentDataContainer().get(
-                    BasePlaceableItemModule.explosiveRangeNamespace, PersistentDataType.FLOAT
-            );
-        }
-
-        Collection<Interaction> interactions = e.getLocation().getWorld().getNearbyEntitiesByType(
-                Interaction.class,
-                e.getLocation(),
-                radius
-        );
-
-        interactions.forEach(interaction -> {
-            ItemLibrary lib = ItemManager.getLibrary(interaction);
-
-            if(lib == null)
-                return;
-
-            if(lib instanceof InteractorPlaceableItemLibrary interactorLibrary)
-            {
-                ItemCallbackManager.invokeEventCallbacks(lib, e);
-                ItemCallbackManager.invokeEventCallbacks(lib, e, "interaction", interaction);
-                interactorLibrary.explodedLogic(e, interaction);
+                blockStateLib.explodeBlockLogic(e, block);
             }
         });
     }
@@ -408,51 +297,13 @@ public class GeneralItemListener implements Listener {
                 return;
 
             //it is a custom item
-            if(lib instanceof BlockStatePlaceableItemLibrary blockStateLib)
+            if(lib instanceof BasePlaceableItemModule<?> blockStateLib)
             {
                 ItemCallbackManager.invokeEventCallbacks(lib, e);
                 ItemCallbackManager.invokeEventCallbacks(lib, e, "block", block);
-                blockStateLib.explodedLogic(e, block);
-            }
-
-            //some other case
-            return;
-        });
-
-        //check for nearby interactors
-
-        //find the radius
-
-        double radius = 4;
-        if(e.getBlock().getType().toString().contains("BED"))
-        {
-            radius = 6;
-        }
-        else if(e.getBlock().getType() == Material.RESPAWN_ANCHOR)
-        {
-            radius = 6;
-        }
-
-        Collection<Interaction> interactions = e.getBlock().getWorld().getNearbyEntitiesByType(
-                Interaction.class,
-                e.getBlock().getLocation(),
-                radius
-        );
-
-        interactions.forEach(interaction -> {
-            ItemLibrary lib = ItemManager.getLibrary(interaction);
-
-            if(lib == null)
-                return;
-
-            if(lib instanceof InteractorPlaceableItemLibrary interactorLibrary)
-            {
-                ItemCallbackManager.invokeEventCallbacks(lib, e);
-                ItemCallbackManager.invokeEventCallbacks(lib, e, "interaction", interaction);
-                interactorLibrary.explodedLogic(e, interaction);
+                blockStateLib.explodeBlockLogic(e, block);
             }
         });
-
     }
 
     //endregion
@@ -460,71 +311,6 @@ public class GeneralItemListener implements Listener {
 
     //region Entity
 
-    /*=================================================================================================
-                    -  Entity  -
-    =================================================================================================*/
-
-    @EventHandler
-    public void entityDamageEntity(EntityDamageByEntityEvent e)
-    {
-        //if it is not damaged by one of the destruction events don't do anything
-        if(!(e.getDamager() instanceof Player ||
-                e.getCause() == EntityDamageEvent.DamageCause.BLOCK_EXPLOSION ||
-                e.getCause() == EntityDamageEvent.DamageCause.ENTITY_EXPLOSION))
-        {
-            return;
-        }
-
-        if(!(e.getEntity() instanceof Interaction interaction))
-        {
-            return;
-        }
-
-        ItemLibrary lib = ItemManager.getLibrary(interaction);
-
-        if(!(lib instanceof InteractorPlaceableItemLibrary interactorLibrary))
-        {
-            return;
-        }
-
-        //world guard check
-        //maybe they are trying to place it
-        if(e.getDamager() instanceof Player player &&
-                CustomItemsAPI.worldGuardEnabled &&
-                !WorldGuardHelper.canWorldGuardBreak(player, e.getEntity().getLocation()))
-        {
-            e.setCancelled(true);
-            return;
-        }
-
-        ItemCallbackManager.invokeEventCallbacks(lib, e, "breaking");
-    }
-
-    @EventHandler
-    public void onPlayerInteractEntity(PlayerInteractAtEntityEvent e)
-    {
-        if(!(e.getRightClicked() instanceof Interaction interaction))
-            return;
-
-        ItemLibrary lib = ItemManager.getLibrary(interaction);
-
-        if(!(lib instanceof InteractorPlaceableItemLibrary interactorLibrary))
-        {
-            return;
-        }
-
-        //world guard check
-        if(!lib.overrideWorldGuardInteract() &&
-                !WorldGuardHelper.canWorldGuardInteract(e.getPlayer(), e.getRightClicked().getLocation()))
-        {
-            e.setCancelled(true);
-            return;
-        }
-
-        ItemCallbackManager.invokeEventCallbacks(lib, e, "interaction");
-    }
-
-    //endregion
 
 
     //region Piston Push / Pull
@@ -546,7 +332,7 @@ public class GeneralItemListener implements Listener {
             if(lib == null)
                 return;
 
-            if(!(lib instanceof BasePlaceableItemModule blockLib))
+            if(!(lib instanceof BasePlaceableItemModule<?> blockLib))
                 return;
 
             e.setCancelled(switch (blockLib.pistonPushable())
@@ -579,7 +365,7 @@ public class GeneralItemListener implements Listener {
                     return false;
 
                 //check the current block
-                if(!(lib instanceof BasePlaceableItemModule blockLib))
+                if(!(lib instanceof BasePlaceableItemModule<?> blockLib))
                     return false;
                 else
                 {
@@ -615,7 +401,7 @@ public class GeneralItemListener implements Listener {
                     if(lib == null)
                         continue;
 
-                    if(!(lib instanceof BasePlaceableItemModule blockLib))
+                    if(!(lib instanceof BasePlaceableItemModule<?> blockLib))
                         continue;
 
                     if(switch (blockLib.pistonPushable())
@@ -642,28 +428,10 @@ public class GeneralItemListener implements Listener {
     {
         for(Block block : e.getBlocks())
         {
-            if (ItemManager.getLibrary(block) instanceof BlockStatePlaceableItemLibrary lib)
+            if (ItemManager.getLibrary(block) instanceof BaseDataPlaceableItemModule<?> lib)
             {
                 e.setCancelled(true);
             }
-        }
-    }
-
-    //endregion
-
-
-    //region CustomBlockData
-
-    /*=================================================================================================
-                    -  CustomBlockData  -
-    =================================================================================================*/
-
-    @EventHandler
-    public void onDataRemove(CustomBlockDataRemoveEvent e) {
-        ItemLibrary lib = ItemManager.getLibrary(e.getBlock());
-        if(lib instanceof InteractorPlaceableItemLibrary)
-        {
-            ((InteractorPlaceableItemLibrary) lib).naturalBlockBreak(e.getBlock(), true);
         }
     }
 
@@ -727,26 +495,6 @@ public class GeneralItemListener implements Listener {
 
     //endregion
 
-
-    //region Block Formation
-
-    /*=================================================================================================
-                    -  Block Formation  -
-    =================================================================================================*/
-
-    @EventHandler
-    public void onBlockForm(BlockFormEvent e)
-    {
-        //get library
-        ItemLibrary lib = ItemManager.getLibrary(e.getBlock());
-
-        if(lib instanceof InteractorPlaceableItemLibrary interactor)
-        {
-            interactor.naturalBlockBreak(e.getBlock(), true);
-        }
-    }
-
-    //endregion
 
 
     //region Inventory Movements
@@ -906,42 +654,6 @@ public class GeneralItemListener implements Listener {
 
     //endregion
 
-    //region Load/Unload
 
-    /*=================================================================================================
-                        -  Load/Unload  -
-    =================================================================================================*/
-
-
-    @EventHandler
-    public void onEntityLoad(EntitiesLoadEvent e)
-    {
-        e.getEntities().forEach(entity -> {
-            var lib = ItemManager.getLibrary(entity);
-
-            if(lib instanceof InteractorPlaceableItemLibrary)
-            {
-                ItemCallbackManager.invokeEventCallbacks(lib, e);
-                ItemCallbackManager.invokeEventCallbacks(lib, e, "entity", entity);
-            }
-        });
-    }
-
-    @EventHandler
-    public void onEntityUnload(EntitiesUnloadEvent e)
-    {
-        e.getEntities().forEach(entity -> {
-            var lib = ItemManager.getLibrary(entity);
-
-            if(lib instanceof InteractorPlaceableItemLibrary)
-            {
-                ItemCallbackManager.invokeEventCallbacks(lib, e);
-                ItemCallbackManager.invokeEventCallbacks(lib, e, "entity", entity);
-            }
-        });
-    }
-
-
-    //endregion
 
 }

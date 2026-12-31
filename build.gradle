@@ -2,7 +2,7 @@
 plugins {
     id 'java'
     id 'maven-publish'
-    id 'com.gradleup.shadow' version '9.4.1'
+    id("com.gradleup.shadow") version "9.6.1"
     id("xyz.jpenilla.run-paper") version "2.3.1"
     id("io.papermc.paperweight.userdev") version "2.0.0-beta.24"
 }
@@ -26,6 +26,7 @@ dependencies {
     compileOnly("io.papermc.paper:paper-api:26.3.build.+")
     compileOnly("com.sk89q.worldguard:worldguard-bukkit:7.0.13")
     implementation 'com.jeff-media:custom-block-data:2.2.4'
+    implementation 'com.jeff-media:MorePersistentDataTypes:2.4.0'
     implementation 'fr.skytasul:glowingentities:2.1.0'
     compileOnly("com.github.Kangawooo-Events:Caddamands:v3.A.10")
 }

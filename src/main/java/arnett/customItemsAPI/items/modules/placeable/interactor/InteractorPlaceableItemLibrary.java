@@ -3,6 +3,9 @@ package arnett.customItemsAPI.items.modules.placeable.interactor;
 import arnett.customItemsAPI.items.modules.callbacks.ItemCallbackManager;
 import arnett.customItemsAPI.items.modules.callbacks.ItemEventPriority;
 import arnett.customItemsAPI.items.modules.callbacks.annotations.*;
+import arnett.customItemsAPI.items.modules.callbacks.annotations.events.OnBroken;
+import arnett.customItemsAPI.items.modules.callbacks.annotations.events.OnPlaced;
+import arnett.customItemsAPI.items.modules.placeable.BaseDataPlaceableItemModule;
 import arnett.customItemsAPI.items.modules.placeable.BasePlaceableItemModule;
 import arnett.customItemsAPI.items.modules.placeable.PlacementData;
 import arnett.customItemsAPI.items.ItemLibrary;
@@ -21,8 +24,6 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.world.EntitiesLoadEvent;
-import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -33,11 +34,11 @@ import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 
-public abstract class InteractorPlaceableItemLibrary extends ItemLibrary implements BasePlaceableItemModule {
+public abstract class InteractorPlaceableItemLibrary extends ItemLibrary implements BaseDataPlaceableItemModule<Interaction> {
 
     NamespacedKey InteractorLinkNamespace =  new NamespacedKey("customitems", "linkedinteractor");
 
@@ -64,7 +65,7 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
      * @param interaction custom interaction which was broken
      * @return List of items that will be dropped on breaking
      */
-    public abstract List<ItemStack> basicDroppedItems(Interaction interaction);
+    public abstract List<ItemStack> baseDroppedItems(Interaction interaction);
 
     /**
      * @return Height of hitbox
@@ -128,12 +129,6 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
     public Vector hitboxWallOffset()
     {
         return new Vector(0, .5f, .5f);
-    }
-
-
-    @Override
-    public List<ItemStack> basicDroppedItems(Block fromBlock) {
-        return List.of();
     }
 
     @Override
@@ -254,33 +249,6 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
     =================================================================================================*/
 
     /**
-     * Gets the custom interaction entity at the block location if present
-     * @param block block to check
-     * @return The interaction entity, or null if not present or block is overriding it (like if it is a solid block)
-     */
-    public Interaction getInteraction(Block block)
-    {
-        if(block.getType().isSolid())
-            return null;
-
-        if(!CustomBlockData.hasCustomBlockData(block, CustomItemsAPI.singleton))
-            return null;
-
-        String idString = new CustomBlockData(block, CustomItemsAPI.singleton)
-                .get(InteractorLinkNamespace, PersistentDataType.STRING);
-
-        if(idString == null)
-            return null;
-
-        UUID id = UUID.fromString(idString);
-
-        if(!(Bukkit.getEntity(id) instanceof Interaction interaction))
-            return null;
-
-        return interaction;
-    }
-
-    /**
      * @param entity Entity to check
      * @return whether the entity provided is an interactor of this item type
      */
@@ -336,7 +304,7 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
      * @return was the placement a success
      */
     @Override
-    public boolean place(Block blockReplaced, BlockState oldBlockState, BlockFace faceClicked, ItemStack itemPlaced, Player placer, Cancellable placementEvent, boolean alreadyDroppedItem) {
+    public Interaction place(Block blockReplaced, BlockState oldBlockState, BlockFace faceClicked, ItemStack itemPlaced, Player placer, Cancellable placementEvent, boolean alreadyDroppedItem) {
 
         //get placement location
         Location placeSpot = blockReplaced.getLocation();
@@ -350,7 +318,7 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
                 )
         )
         {
-            return false;
+            return null;
         }
 
         //remove the existing block if it was replaced
@@ -368,7 +336,7 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
         if(displayInfo == null)
         {
             placementEvent.setCancelled(true);
-            return false;
+            return null;
         }
 
         boolean isOnWall = switch (directionality())
@@ -478,10 +446,9 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
             placeSpot.getWorld().playSound(placeSpot, placeSound, 1, 1);
 
         //call anything set to happen when the block is placed
-        ItemCallbackManager.invokeCallbacks(this, OnInteractionPlaced.class, null, interaction, itemPlaced, placer);
-        onPlaced(blockReplaced, itemPlaced, placer);
+        ItemCallbackManager.invokeCallbacks(this, OnPlaced.class, null, interaction, itemPlaced, placer);
 
-        return true;
+        return interaction;
     }
 
     //endregion
@@ -494,67 +461,39 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
     =================================================================================================*/
 
     /**
-     * Called when the interaction is broken by whatever means
-     * @param interaction Interaction which was broken
-     */
-    public void onBroken(Interaction interaction){}
-
-    /**
      * Called when the interaction entity is broken (damaged by other entity), Before breaking logic is done on LATE priority.
      * The other entity is NOT always a player. (also .getEntity() should be the interaction paper api isn't that clear here)
      */
-    @ItemEvent("breaking")
+    @OnItemEvent("breaking")
     public void onInteractorBroken(EntityDamageByEntityEvent e) {}
 
     /**
      * Called when the interaction entity is interacted with by a player
      */
-    @ItemEvent("interaction")
+    @OnItemEvent("interaction")
     public void onInteractorInteracted(PlayerInteractAtEntityEvent e) {}
+
+    /**
+     * Called whenever a placement interaction is made with an instance of this item. runs before any placement
+     * logic is done (logic is done on LATE priority, this is NORMAL)
+     * @param e PlayerInteractEvent
+     */
+    @OnItemEvent("place")
+    public void onPlacementInteraction(PlayerInteractEvent e){}
 
     /**
      * Called once an entity explodes with this in the (approximate) radius before explodedLogic runs
      * @param e the Explosion Bukkit event
      */
-    @ItemEvent
+    @OnItemEvent
     public void onEntityExplode(EntityExplodeEvent e) {}
 
     /**
      * Called once a block explodes with this in the radius before explodedLogic runs
      * @param e the Explosion Bukkit event
      */
-    @ItemEvent
+    @OnItemEvent
     public void onBlockExplode(BlockExplodeEvent e) {}
-
-    /**
-     * Called once an interaction placeable loads
-     * @param e the Entities Load event
-     * @param entity the Interaction entity
-     */
-    @ItemEvent("entity")
-    public void onInteractionLoad(EntitiesLoadEvent e, Entity entity) {}
-
-    /**
-     * Called once an interaction placeable unloads
-     * @param e the Entities unLoad event
-     * @param entity the Interaction entity
-     */
-    @ItemEvent("entity")
-    public void onInteractionUnload(EntitiesUnloadEvent e, Entity entity) {}
-
-    /**
-     * Called once an interaction placeable loads
-     * @param e the Entities Load event
-     */
-    @ItemEvent
-    public void onInteractionLoad(EntitiesLoadEvent e) {}
-
-    /**
-     * Called once an interaction placeable unloads
-     * @param e the Entities unLoad event
-     */
-    @ItemEvent
-    public void onInteractionUnload(EntitiesUnloadEvent e) {}
 
 
     /**
@@ -562,7 +501,7 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
      * @param e the Explosion Bukkit event
      * @param customInteraction The custom block which is set to be exploded
      */
-    @ItemEvent("interaction")
+    @OnItemEvent("interaction")
     public void onEntityExplode(EntityExplodeEvent e, Interaction customInteraction) {}
 
     /**
@@ -570,16 +509,8 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
      * @param e the Explosion Bukkit event
      * @param customInteraction The custom block which is set to be exploded
      */
-    @ItemEvent("interaction")
+    @OnItemEvent("interaction")
     public void onBlockExplode(BlockExplodeEvent e, Interaction customInteraction) {}
-
-    /**
-     * Called after the interaction is placed
-     * @param interaction interaction which was placed
-     * @param placer player who placed the interaction
-     */
-    @OnInteractionPlaced
-    public void onPlaced(Interaction interaction, ItemStack placed, Player placer){}
 
     //endregion
 
@@ -589,24 +520,6 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
     /*=================================================================================================
                         -  Logic By Events  -
     =================================================================================================*/
-
-
-    /**
-     * Called when the interaction entity is broken (damaged by other entity), on LATE priority.
-     * The other entity is NOT always a player
-     */
-    @ItemEvent(value = "breaking", priority = ItemEventPriority.LATE)
-    public void interactorBrokenLogic(EntityDamageByEntityEvent e)
-    {
-        //call generic breaking event fist
-        onPlacementBroken(e.getEntity().getLocation().getBlock(), e.getDamager(), e);
-
-        if (e.isCancelled())
-            return;
-
-        naturalBlockBreak((Interaction)e.getEntity(),
-                !(e.getDamager() instanceof Player player) || player.getGameMode() != GameMode.CREATIVE);
-    }
 
     /**
      * when an explosion reaches this block.
@@ -620,7 +533,7 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
         if(!explosionResistant())
         {
             //break it ourselves
-            naturalBlockBreak(explodedInteraction, true);
+            naturalBreakPlacement(explodedInteraction, true);
         }
     }
 
@@ -636,15 +549,29 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
 
     /**
      * Naturally removes the custom block and drops it's items
+     * @param block the custom block being broken
+     */
+    public void naturalBlockBreak(Block block, boolean dropItem)
+    {
+        naturalBreakPlacement(getPlacement(block), dropItem);
+    }
+
+    /**
+     * Naturally removes the placement and drops it's items
      * @param blockInteraction the custom block being broken
      */
-    public void naturalBlockBreak(Interaction blockInteraction, boolean dropItem)
+    public void naturalBreakPlacement(Interaction blockInteraction, boolean dropItem)
     {
         if(blockInteraction == null)
             return;
 
-        ItemCallbackManager.invokeCallbacks(this, OnInteractionBroken.class, null, blockInteraction);
-        onBroken(blockInteraction);
+        ItemCallbackManager.invokeCallbacks(
+                this,
+                OnBroken.class,
+                null,
+                blockInteraction,
+                dropItem
+        );
 
         if(isPlacedItem(blockInteraction))
             //first delete the block
@@ -672,66 +599,17 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
                 1f
         );
 
-        System.out.println("BreAKING Interaction");
-        System.out.println("BreAKING Interaction");
-
         //then drop the block item if set to
         if(dropItem)
         {
-            System.out.println("Dropping it3m " + offsetLocation);
-            var world = blockInteraction.getWorld();
-            Block block = blockInteraction.getLocation().getBlock();
-
-            //interaction drops
-            for (ItemStack droppedItem : basicDroppedItems(blockInteraction)) {
-                world.dropItemNaturally(offsetLocation, droppedItem);
-            }
-            //generic drops
-            for (ItemStack droppedItem : basicDroppedItems(block)) {
-                world.dropItemNaturally(offsetLocation, droppedItem);
-            }
-
-
-            //get callback items
-            ArrayList<ItemStack> CallbackItems = new ArrayList<>();
-            ItemCallbackManager.invokeCallbacks(
-                    this,
-                    OnBlockDropItems.class,
-                    (a, ann) -> CallbackItems.addAll((List<ItemStack>)a),
-                    block
-            );
-            ItemCallbackManager.invokeCallbacks(
-                    this,
-                    OnInteractionDropItems.class,
-                    (a, ann) -> {
-                        if(a instanceof ItemStack stack)
-                        {
-                            CallbackItems.add(stack);
-                        }
-                        else if(a instanceof List<?> list)
-                        {
-                            CallbackItems.addAll((List<ItemStack>)list);
-                        }
-                    },
-                    blockInteraction
-            );
-
             //drop callback items
-            for (ItemStack droppedItem : CallbackItems) {
+            var world = blockInteraction.getWorld();
+            for (ItemStack droppedItem : getAllDroppedItems(blockInteraction)) {
                 world.dropItemNaturally(offsetLocation, droppedItem);
             }
         }
     }
 
-    /**
-     * Naturally removes the custom block from the given block and drops it's items
-     * @param interactionBlock the custom block being broken
-     */
-    @Override
-    public void naturalBlockBreak(Block interactionBlock, boolean dropItem)
-    {
-        naturalBlockBreak(getInteraction(interactionBlock), dropItem);
-    }
 
     /**
      * Deletes the interaction placement and the display
@@ -765,6 +643,7 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
             return;
 
         entity.remove();
+
     }
 
     //endregion
@@ -777,13 +656,72 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
     =================================================================================================*/
 
     @Override
-    public PersistentDataContainer getPlacedItemData(Block placedItem) {
-        return getPlacedItemData(getInteraction(placedItem));
+    public final PersistentDataContainer getPlacedItemData(Interaction placedItem) {
+        return placedItem.getPersistentDataContainer();
     }
 
+    @Override
+    public final UUID getPlacementID(Interaction placement) {
+        return placement.getUniqueId();
+    }
 
-    public PersistentDataContainer getPlacedItemData(Interaction placedItem) {
-        return placedItem.getPersistentDataContainer();
+    @Override
+    public final Interaction getLoadedPlacementByID(UUID id) {
+        if(Bukkit.getEntity(id) instanceof Interaction interaction)
+            return interaction;
+        return null;
+    }
+
+    //endregion
+
+
+
+    //region Helpers
+
+    /*=================================================================================================
+                    -  Helpers  -
+    =================================================================================================*/
+
+    @Override
+    public final NamespacedKey placementType() {
+        return new NamespacedKey("ciapi", "interaction");
+    }
+
+    @Override
+    public final ItemLibrary getSimilarPlacementLibrary(Interaction placement) {
+        return ItemManager.getLibrary(placement);
+    }
+
+    @Override
+    public final ItemLibrary getSimilarPlacementIDLibrary(UUID placementID) {
+        return ItemManager.getLibrary(Bukkit.getEntity(placementID));
+    }
+
+    @Override
+    public final Location getPlacementLocation(Interaction placement) {
+        return placement.getLocation();
+    }
+
+    @Override
+    public final Interaction getPlacement(Block block) {
+        if(block.getType().isSolid())
+            return null;
+
+        if(!CustomBlockData.hasCustomBlockData(block, CustomItemsAPI.singleton))
+            return null;
+
+        String idString = new CustomBlockData(block, CustomItemsAPI.singleton)
+                .get(InteractorLinkNamespace, PersistentDataType.STRING);
+
+        if(idString == null)
+            return null;
+
+        UUID id = UUID.fromString(idString);
+
+        if(!(Bukkit.getEntity(id) instanceof Interaction interaction))
+            return null;
+
+        return interaction;
     }
 
     //endregion

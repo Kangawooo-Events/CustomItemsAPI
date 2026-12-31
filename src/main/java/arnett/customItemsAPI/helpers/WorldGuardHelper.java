@@ -1,4 +1,4 @@
-package arnett.customItemsAPI.Helpers;
+package arnett.customItemsAPI.helpers;
 
 import arnett.customItemsAPI.CustomItemsAPI;
 import org.bukkit.Location;

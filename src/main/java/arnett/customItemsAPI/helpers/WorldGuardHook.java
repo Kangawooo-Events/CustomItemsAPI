@@ -1,4 +1,4 @@
-package arnett.customItemsAPI.Helpers;
+package arnett.customItemsAPI.helpers;
 
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldguard.LocalPlayer;

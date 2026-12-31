@@ -5,6 +5,10 @@ api-version: '26.3'
 authors: [ Catten, Cadden, Arnett ]
 description: Enables the easy creation of new worlds and some extra features
 
-soft-depend: [WorldGuard]
 
-load: POSTWORLD
+dependencies:
+  server:
+    Caddamands:
+      load: BEFORE
+
+load: STARTUP

@@ -1,8 +1,10 @@
 package arnett.customItemsAPI;
 
-import arnett.customItemsAPI.Listeners.GeneralItemListener;
+import arnett.customItemsAPI.listeners.GeneralItemListener;
 import arnett.customItemsAPI.items.modules.callbacks.ItemCallbackManager;
 import arnett.customItemsAPI.items.modules.test.GlowTesterLibrary;
+import arnett.customItemsAPI.listeners.block.BlockStateItemListener;
+import arnett.customItemsAPI.listeners.interaction.InteractionItemListener;
 import com.jeff_media.customblockdata.CustomBlockData;
 import fr.skytasul.glowingentities.GlowingEntities;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -45,6 +47,8 @@ public final class CustomItemsAPI extends JavaPlugin {
 
         //register the general item listener
         getServer().getPluginManager().registerEvents(new GeneralItemListener(), this);
+        getServer().getPluginManager().registerEvents(new BlockStateItemListener(), this);
+        getServer().getPluginManager().registerEvents(new InteractionItemListener(), this);
 
         //set singleton for easy reference to plugin
         singleton = this;
@@ -58,7 +62,6 @@ public final class CustomItemsAPI extends JavaPlugin {
         CustomBlockData.registerListener(this);
 
         ItemCallbackManager.registerTrackedCallbacks();
-        glowHelper = new GlowingEntities(this);
 
         ItemManager.registerItem(this, new GlowTesterLibrary());
     }

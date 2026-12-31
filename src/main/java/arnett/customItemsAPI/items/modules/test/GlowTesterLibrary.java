@@ -1,7 +1,7 @@
 package arnett.customItemsAPI.items.modules.test;
 
 import arnett.customItemsAPI.CustomItemsAPI;
-import arnett.customItemsAPI.Helpers.DisplayHelper;
+import arnett.customItemsAPI.helpers.DisplayHelper;
 import arnett.customItemsAPI.items.ItemLibrary;
 import cd.arnett.caddamands.cattamands.arguments.ArgumentHelper;
 import cd.arnett.caddamands.cattamands.arguments.Cattarameter;
