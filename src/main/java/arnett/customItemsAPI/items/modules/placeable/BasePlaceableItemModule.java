@@ -145,7 +145,7 @@ public interface BasePlaceableItemModule<T> extends ItemModule {
     /**
      * Handles placement logic from an interaction event (non-placeable item used to place). Priority is LATE
      */
-    @OnItemEvent(value = "place", priority = ItemEventPriority.LATE)
+    @OnItemEvent(value = "place", priority = ItemEventPriority.EARLY)
     default void handleInteractionPlacement(PlayerInteractEvent e)
     {
         if (e.useItemInHand() == Event.Result.DENY)

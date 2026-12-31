@@ -193,9 +193,6 @@ public abstract class BlockStatePlaceableItemLibrary extends ItemLibrary impleme
     @Override
     public void naturalBlockBreak(Block brokenBlock, boolean dropItem)
     {
-        if(isItem(brokenBlock))
-            //first delete the block
-            deleteBlock(brokenBlock);
 
         ItemCallbackManager.invokeCallbacks(
                 this,
@@ -236,6 +233,10 @@ public abstract class BlockStatePlaceableItemLibrary extends ItemLibrary impleme
                 world.dropItemNaturally(offsetLocation, droppedItem);
             }
         }
+
+        //delete at the end so callbacks can have the data container to work with
+        if(isItem(brokenBlock))
+            deleteBlock(brokenBlock);
     }
 
     public void deleteBlock(Block block)

@@ -8,7 +8,6 @@ import arnett.customItemsAPI.items.modules.callbacks.annotations.events.OnLoad;
 import arnett.customItemsAPI.items.modules.callbacks.annotations.events.OnPlaced;
 import arnett.customItemsAPI.items.modules.placeable.BaseDataPlaceableItemModule;
 import com.jeff_media.customblockdata.CustomBlockData;
-import com.jeff_media.morepersistentdatatypes.DataType;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -26,7 +25,7 @@ import java.util.UUID;
 
 public abstract class BlockStateDataPlaceableItemLibrary extends BlockStatePlaceableItemLibrary implements BaseDataPlaceableItemModule<Block> {
 
-    public static NamespacedKey idKey;
+    public static NamespacedKey idKey = new NamespacedKey("ciapi", "idkey");
 
     public static HashMap<UUID, Location> placementLocations = new HashMap<>();
 
@@ -38,6 +37,7 @@ public abstract class BlockStateDataPlaceableItemLibrary extends BlockStatePlace
 
     @Override
     public PersistentDataContainer getPlacedItemData(Block placedItem) {
+        if(placedItem == null) return null;
         return new CustomBlockData(placedItem, CustomItemsAPI.singleton);
     }
 
@@ -47,7 +47,7 @@ public abstract class BlockStateDataPlaceableItemLibrary extends BlockStatePlace
     }
 
     public UUID getPlacementID(PersistentDataContainer data) {
-        return data.get(idKey, DataType.UUID);
+        return UUID.fromString(data.get(idKey, PersistentDataType.STRING));
     }
 
     @Override
@@ -78,8 +78,6 @@ public abstract class BlockStateDataPlaceableItemLibrary extends BlockStatePlace
     @Override
     public Block place(Block toBeReplaced, BlockState oldBlockState, BlockFace faceClicked, ItemStack itemPlaced, Player placer, Cancellable placementEvent, boolean alreadyDroppedItem) {
 
-        super.place(toBeReplaced, oldBlockState, faceClicked, itemPlaced, placer, placementEvent, alreadyDroppedItem);
-
         //create the block's pdc
         PersistentDataContainer customBlockData = new CustomBlockData(toBeReplaced, CustomItemsAPI.singleton);
 
@@ -93,10 +91,12 @@ public abstract class BlockStateDataPlaceableItemLibrary extends BlockStatePlace
 
         //set the placement info
         customBlockData.set(placementDirectionNamespace, PersistentDataType.INTEGER, placementInfo.faceOn().ordinal());
-        customBlockData.set(idKey, DataType.UUID, UUID.randomUUID());
+        customBlockData.set(idKey, PersistentDataType.STRING, UUID.randomUUID().toString());
 
         //call modify placed data
         modifyNewPlacementItemData(customBlockData, itemPlaced, placer);
+
+        super.place(toBeReplaced, oldBlockState, faceClicked, itemPlaced, placer, placementEvent, alreadyDroppedItem);
 
         return toBeReplaced;
 
@@ -126,7 +126,8 @@ public abstract class BlockStateDataPlaceableItemLibrary extends BlockStatePlace
 
     @Override
     public Block getLoadedPlacementByID(UUID id) {
-        return placementLocations.get(id).getBlock();
+        Location location = placementLocations.get(id);
+        return location == null ? null : location.getBlock();
     }
 
     @Override

@@ -433,6 +433,9 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
                 displayInfo.faceOn().ordinal()
         );
 
+        //call anything set to happen when the block is placed
+        ItemCallbackManager.invokeCallbacks(this, OnPlaced.class, null, interaction, itemPlaced, placer);
+
         //call other modifications
         modifyNewPlacementItemData(customBlockData, itemPlaced, placer);
 
@@ -444,9 +447,6 @@ public abstract class InteractorPlaceableItemLibrary extends ItemLibrary impleme
 
         if(placeSound != null)
             placeSpot.getWorld().playSound(placeSpot, placeSound, 1, 1);
-
-        //call anything set to happen when the block is placed
-        ItemCallbackManager.invokeCallbacks(this, OnPlaced.class, null, interaction, itemPlaced, placer);
 
         return interaction;
     }

@@ -62,14 +62,14 @@ public class BlockStateItemListener implements Listener {
         if(e.getClickedBlock() == null)
             return;
 
-        ItemLibrary data = ItemManager.getLibrary(e.getClickedBlock());
+        ItemLibrary lib = ItemManager.getLibrary(e.getClickedBlock());
 
         //is this a custom item
-        if(data == null)
+        if(lib == null)
             return;
 
         //world guard check
-        if(!data.overrideWorldGuardInteract() &&
+        if(!lib.overrideWorldGuardInteract() &&
                 !WorldGuardHelper.canWorldGuardInteract(e.getPlayer(), e.getClickedBlock().getLocation()))
         {
             e.setCancelled(true);
@@ -77,12 +77,12 @@ public class BlockStateItemListener implements Listener {
         }
 
         //they are interacting with a placeable block
-        if(data instanceof BlockStatePlaceableItemLibrary blockStateData)
+        if(lib instanceof BlockStatePlaceableItemLibrary blockStateLib)
         {
             //call item's interact function
-            blockStateData.onBlockInteracted(e);
+            blockStateLib.onBlockInteracted(e);
             ItemCallbackManager.invokeCallbacks(
-                    this,
+                    blockStateLib,
                     OnInteractWithPlacement.class,
                     null,
                     e.getClickedBlock(),

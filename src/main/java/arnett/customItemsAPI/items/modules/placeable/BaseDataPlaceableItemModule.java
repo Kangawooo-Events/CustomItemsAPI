@@ -115,7 +115,7 @@ public interface BaseDataPlaceableItemModule<T> extends BasePlaceableItemModule<
         {
             var placement = getLoadedPlacementByID(id);
             if(placement != null)
-                return Pair.of((Object)placement, (BaseDataPlaceableItemModule<Object>)this);
+                return Pair.of(placement, (BaseDataPlaceableItemModule<Object>) getSimilarPlacementLibrary(placement));
             return null;
         });
     }

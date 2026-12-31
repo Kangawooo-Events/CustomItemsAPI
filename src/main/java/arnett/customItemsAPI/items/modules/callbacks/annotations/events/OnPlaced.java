@@ -8,7 +8,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Called when this item is placed
+ * Called when this item is placed, Called after placement is created and before item stack is updated
  *
  * <blockquote>
  * <b>Parameters:</b><br><ol>
