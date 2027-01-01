@@ -69,6 +69,8 @@ public class GeneralItemListener implements Listener {
                     -  Use  -
     =================================================================================================*/
 
+    HashMap<UUID, Integer> duplicateInteractCatcher = new HashMap<>();
+
     @EventHandler
     public void onInteract(PlayerInteractEvent e)
     {
@@ -78,6 +80,16 @@ public class GeneralItemListener implements Listener {
         //is this a custom item
         if(lib == null)
             return;
+
+        UUID playerId = e.getPlayer().getUniqueId();
+        if(duplicateInteractCatcher.getOrDefault(playerId, 0) == Bukkit.getCurrentTick())
+        {
+            e.setCancelled(true);
+            duplicateInteractCatcher.remove(playerId);
+            return;
+        }
+
+        duplicateInteractCatcher.put(e.getPlayer().getUniqueId(), Bukkit.getCurrentTick());
 
         if(lib instanceof BasePlaceableItemModule && isPlacementInteraction(e))
         {
